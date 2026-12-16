@@ -4,7 +4,7 @@ import { prefetch, useAtlas, useEntry } from "../atlas/context";
 import { go, openWord } from "../lib/router";
 import { cue } from "../lib/sound";
 import { hashSeed } from "../lib/text";
-import { buildSession, masteredCount, todayPlan } from "../store/session";
+import { buildSession, masteredCount, moduleBatch, todayPlan } from "../store/session";
 import { isMastered } from "../store/srs";
 import { dayKey, store, useStore } from "../store/store";
 import { Highlight, Pronounce } from "../ui/EntryView";
@@ -90,6 +90,19 @@ export function Today({ paused = false }: { paused?: boolean }) {
     const s = buildSession(atlas, progress, settings, { ids: mistakeIds.slice(0, 20) });
     if (!s.steps.length) return;
     store.progress((p) => ({ ...p, session: s }));
+    if (settings.sfx) void cue("start");
+    go({ page: "learn" });
+  };
+
+  const startModule = (scope: { topic?: number; level?: number }, label: string) => {
+    if (active?.scope === label) {
+      go({ page: "learn" });
+      return;
+    }
+    const ids = moduleBatch(atlas, progress, scope);
+    if (!ids.length) return;
+    const session = buildSession(atlas, progress, settings, { ids });
+    store.progress((p) => ({ ...p, session: { ...session, scope: label } }));
     if (settings.sfx) void cue("start");
     go({ page: "learn" });
   };
@@ -232,9 +245,9 @@ export function Today({ paused = false }: { paused?: boolean }) {
           </dl>
         </section>
 
-        <LevelPath onOpenPlacement={() => setPlacementOpen(true)} />
+        <LevelPath onOpenPlacement={() => setPlacementOpen(true)} onPractice={(level, name) => startModule({ level }, name)} />
         <GalaxyPanel learned={learned} total={atlas.count} paused={paused} />
-        <Topics />
+        <Topics onPractice={(topic, name) => startModule({ topic }, name)} />
       </div>
       {placementOpen && (
         <Suspense fallback={null}>
@@ -312,7 +325,7 @@ function WordOfDay() {
   );
 }
 
-function LevelPath({ onOpenPlacement }: { onOpenPlacement: () => void }) {
+function LevelPath({ onOpenPlacement, onPractice }: { onOpenPlacement: () => void; onPractice: (level: number, name: string) => void }) {
   const atlas = useAtlas();
   const cards = useStore((s) => s.progress.cards);
   const start = useStore((s) => s.settings.startLevel);
@@ -349,7 +362,7 @@ function LevelPath({ onOpenPlacement }: { onOpenPlacement: () => void }) {
           const done = l.mastered / Math.max(1, l.total);
           return (
             <li key={l.name} className={`${i === start ? "is-start" : ""} ${l.seen ? "is-on" : ""}`}>
-              <button onClick={() => go({ page: "atlas", level: l.name })} aria-label={`${l.name} ${NAMES[i]}，已学 ${l.seen} / ${l.total}`}>
+              <button onClick={() => onPractice(i, `${l.name} ${NAMES[i]}`)} aria-label={`练习 ${l.name} ${NAMES[i]}，已学 ${l.seen} / ${l.total}`}>
                 <span className="station" style={{ "--seen": seen, "--done": done } as React.CSSProperties}>
                   <b>{l.name}</b>
                 </span>
@@ -368,7 +381,7 @@ function LevelPath({ onOpenPlacement }: { onOpenPlacement: () => void }) {
   );
 }
 
-function Topics() {
+function Topics({ onPractice }: { onPractice: (topic: number, name: string) => void }) {
   const atlas = useAtlas();
   const counts = useMemo(() => {
     const c = new Array(atlas.topics.length).fill(0);
@@ -386,7 +399,7 @@ function Topics() {
       <ul className="topic-tiles">
         {atlas.topics.map(([key, name], i) => (
           <li key={key}>
-            <button onClick={() => go({ page: "atlas", topic: key })}>
+            <button onClick={() => onPractice(i, name)} aria-label={`练习${name}词汇`}>
               <img src={`${BRAND}/topic-${key}.webp`} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
               <span>
                 <b>{name}</b>

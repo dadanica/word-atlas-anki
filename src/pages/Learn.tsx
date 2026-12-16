@@ -146,6 +146,7 @@ function Runner({ session }: { session: ActiveSession }) {
         <button className="icon-btn" onClick={exit} aria-label="暂停并返回">
           <X size={22} />
         </button>
+        {session.scope && <span className="learn-scope">{session.scope}</span>}
         <div className="learn-progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={session.index}>
           <span style={{ width: `${(session.index / total) * 100}%` }} />
         </div>

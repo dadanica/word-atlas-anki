@@ -8,6 +8,7 @@ export type Step = { id: string; kind: "intro" } | { id: string; kind: QuizKind;
 
 export interface ActiveSession {
   id: string;
+  scope?: string;
   started: number;
   steps: Step[];
   index: number;

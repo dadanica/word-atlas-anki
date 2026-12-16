@@ -41,6 +41,21 @@ export function todayPlan(atlas: Atlas, p: Progress, s: Settings, now = Date.now
   return { due, fresh, minutes: Math.max(1, Math.round(due.length * 0.25 + fresh.length * 0.9)) };
 }
 
+/** Pick a short practice batch exclusively from one topic or CEFR level. */
+export function moduleBatch(atlas: Atlas, p: Progress, scope: { topic?: number; level?: number }, now = Date.now()) {
+  const known = new Set(p.known ?? []);
+  const words = atlas.words.filter((w) =>
+    (scope.topic === undefined || w.topic === scope.topic) &&
+    (scope.level === undefined || w.cefr === scope.level) &&
+    !known.has(w.id),
+  );
+  const due = words.filter((w) => p.cards[w.id]?.due <= now).sort((a, b) => p.cards[a.id].due - p.cards[b.id].due).slice(0, 10);
+  const fresh = words.filter((w) => !p.cards[w.id]).slice(0, 10);
+  if (due.length || fresh.length) return [...due, ...fresh].map((w) => w.id);
+  // Keep the module usable after all its words have been seen.
+  return words.filter((w) => p.cards[w.id]).sort((a, b) => p.cards[a.id].ls - p.cards[b.id].ls).slice(0, 10).map((w) => w.id);
+}
+
 function quizKind(ref: WordRef, p: Progress, s: Settings, salt: number): QuizKind {
   const c = p.cards[ref.id];
   const hasImg = !!(ref.media & MEDIA.img);

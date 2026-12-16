@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Atlas, WordRef } from "../atlas/types";
-import { answer, applySpellSetting, buildSession, distractors, dueIds, nextNew, sanitizeSession, todayPlan } from "./session";
+import { answer, applySpellSetting, buildSession, distractors, dueIds, moduleBatch, nextNew, sanitizeSession, todayPlan } from "./session";
 import { Rating, type CardState, type Grade } from "./srs";
 import { defaultSettings, emptyProgress, REVLOG_MAX, store, type ActiveSession, type Progress } from "./store";
 
@@ -78,6 +78,18 @@ test("buildSession with newOnly skips due reviews and schedules only fresh words
   assert.deepEqual(newOnly.reviewIds, []);
   assert.deepEqual(newOnly.newIds, [fresh1.id, fresh2.id]);
   assert.ok(newOnly.steps.every((step) => step.id !== reviewed.id));
+});
+
+test("module practice stays within its topic or level and advances past studied words", () => {
+  const first = { ...w("school", "学校"), topic: 1, cefr: 4 };
+  const second = { ...w("teacher", "教师"), topic: 1, cefr: 4 };
+  const otherTopic = { ...w("doctor", "医生"), topic: 2, cefr: 4 };
+  const otherLevel = { ...w("student", "学生"), topic: 1, cefr: 3 };
+  const atlas = atlasOf([first, second, otherTopic, otherLevel]);
+  const p = { ...emptyProgress("test"), cards: { [first.id]: dueCard(Date.now() + 60_000) } };
+  assert.deepEqual(moduleBatch(atlas, p, { topic: 1, level: 4 }), [second.id]);
+  assert.deepEqual(moduleBatch(atlas, p, { topic: 2 }), [otherTopic.id]);
+  assert.deepEqual(moduleBatch(atlas, p, { level: 3 }), [otherLevel.id]);
 });
 
 test("todayPlan respects explicit now timestamp for newly due cards", () => {
