@@ -1,4 +1,6 @@
-> **⏰ 最后 15 小时（今晚 2026-12-17 00:00 结束）：** 词光 iOS v1.2.5 上线限时终身买断特惠今晚零点截止（结束后恢复常规终身价）！[App Store 立即下载](https://apps.apple.com/app/id6827459612) · [一键兑换官方 3 天免费 Pro（WORDATLAS3）](https://apps.apple.com/redeem?ctx=offercodes&id=6827459612&code=WORDATLAS3)
+> **本仓库是词光开源版的 Anki 联动 fork。** 在学习卡片点击「加入 Anki」或在词条详情点击收藏，即可把选中的词加入本机 Anki。安装和使用方法见 [词光 × Anki 说明](ANKI_INTEGRATION.md)。词光原项目：[designfuchen/word-atlas](https://github.com/designfuchen/word-atlas)。
+
+---
 
 <div align="center">
 
