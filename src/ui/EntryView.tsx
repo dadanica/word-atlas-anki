@@ -17,6 +17,7 @@ import { shareWord } from "./share";
 import { toast } from "./Toast";
 import { openWord } from "../lib/router";
 import { InteractiveSentence } from "./WordLookup";
+import { addToAnki } from "../lib/ankiConnect";
 
 const DEFAULT_TITLE = "词光 Word Atlas · 一词一画，点亮雅思";
 
@@ -136,6 +137,21 @@ export function EntryView({
     );
   };
 
+  const handleBookmark = async () => {
+    if (saved) {
+      toggleBookmark(entry.id);
+      toast(`已取消收藏「${entry.w}」（Anki 卡片保留）`);
+      return;
+    }
+    try {
+      const result = await addToAnki(entry);
+      toggleBookmark(entry.id);
+      toast(result === "added" ? `「${entry.w}」已加入 Anki` : `「${entry.w}」已在 Anki 中，已收藏`, "ok");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "加入 Anki 失败", "warn");
+    }
+  };
+
   return (
     <article className={`entry entry-${mode}`}>
       <div className="entry-art">
@@ -168,9 +184,9 @@ export function EntryView({
               </span>
             )}
           </div>
-          {mode === "detail" && (
+          {
             <div className="entry-actions">
-              <button
+              {mode === "detail" && <button
                 type="button"
                 className={`icon-btn known-btn ${known ? "is-on" : ""}`}
                 onClick={handleToggleKnown}
@@ -179,18 +195,19 @@ export function EntryView({
                 title={known ? "取消标熟" : "标记为早就认识（跳过学习）"}
               >
                 <CheckCircle2 size={19} />
-              </button>
+              </button>}
               <button
                 type="button"
-                className={`icon-btn ${saved ? "is-on" : ""}`}
-                onClick={() => toggleBookmark(entry.id)}
+                className={`${mode === "detail" ? "icon-btn" : "btn btn-ghost"} ${saved ? "is-on" : ""}`}
+                onClick={() => void handleBookmark()}
                 aria-pressed={saved}
-                aria-label={saved ? "取消收藏" : "收藏"}
-                title={saved ? "取消收藏" : "收藏"}
+                aria-label={saved ? "取消收藏" : "收藏并加入 Anki"}
+                title={saved ? "取消收藏" : "收藏并加入 Anki"}
               >
                 {saved ? <BookmarkCheck size={19} /> : <Bookmark size={19} />}
+                {mode !== "detail" && <span>{saved ? "已收藏" : "加入 Anki"}</span>}
               </button>
-              <button
+              {mode === "detail" && <button
                 type="button"
                 className="icon-btn"
                 onClick={() => shareWord(atlas, entry)}
@@ -198,9 +215,9 @@ export function EntryView({
                 title="生成分享卡片"
               >
                 <Share2 size={19} />
-              </button>
+              </button>}
             </div>
-          )}
+          }
         </header>
         {ref && (
           <p className="specimen">
