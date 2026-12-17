@@ -4306,6 +4306,19 @@ a:hover .mark-needle,
 .today-top-panels .daily-plan-dashboard { grid-template-columns: minmax(0, 1fr) 150px; gap: 18px; }
 .today-top-panels .daily-plan-knob { width: 130px; height: 130px; }
 .today-top-panels .daily-plan-actions { align-self: end; }
+.today-top-panels .daily-plan { position: relative; padding-right: 104px; }
+.today-top-panels .daily-plan > :not(.path-sidebar) { min-width: 0; }
+.today-top-panels .path-sidebar { position: absolute; top: 20px; right: 18px; bottom: 20px; left: auto; grid-column: auto; grid-row: auto; width: 68px; min-height: 0; padding: 12px 8px; border-radius: 18px; background: var(--paper-2); z-index: 2; }
+.today-top-panels .path-toggle { top: 8px; right: 7px; }
+.today-top-panels .path-compact { min-height: 0; padding-top: 38px; gap: 12px; }
+.today-top-panels .path-line { min-height: 70px; width: 10px; }
+.today-top-panels .path-line i { height: var(--seen); }
+.today-top-panels .path-line em { height: var(--mastered); }
+.today-top-panels .path-sidebar.is-open { width: min(250px, calc(100% - 36px)); padding: 28px 18px; box-shadow: var(--shadow-lg); }
+.today-top-panels .path-sidebar.is-open .path-detail { overflow-y: auto; }
+.today-grid, .today-grid.is-path-open { grid-template-columns: minmax(0, 1fr); }
+.today-grid .wotd, .today-grid .streak-panel { grid-column: 1; grid-row: auto; }
+.today-grid .topics-panel { grid-column: 1; }
 @media (max-width: 1100px) {
   .today-top-panels { grid-template-columns: minmax(0, 1fr); }
   .today-top-panels > .daily-plan { grid-column: 1; grid-row: 1; }
@@ -4316,8 +4329,17 @@ a:hover .mark-needle,
   .yesterday-review-panel { padding: 20px 18px; }
   .yesterday-review-panel .yesterday-review-head { flex-wrap: wrap; }
   .yesterday-review-panel .yesterday-review-list { grid-auto-columns: 85%; }
-  .today-top-panels .daily-plan { padding: 20px 18px; }
+  .today-top-panels .daily-plan { padding: 20px 18px; padding-bottom: 88px; }
   .today-top-panels .daily-plan-dashboard { grid-template-columns: minmax(0, 1fr) 130px; }
+  .today-top-panels .path-sidebar { position: absolute; top: auto; right: 18px; bottom: 16px; left: 18px; width: auto; height: 54px; padding: 8px 12px; border-radius: 14px; }
+  .today-top-panels .path-compact { flex-direction: row; justify-content: space-between; min-height: 0; padding: 0 28px 0 0; gap: 10px; }
+  .today-top-panels .path-line { width: auto; height: 10px; min-height: 0; }
+  .today-top-panels .path-line i, .today-top-panels .path-line em { height: 100%; bottom: 0; width: var(--seen); }
+  .today-top-panels .path-line em { width: var(--mastered); }
+  .today-top-panels .path-toggle { right: 8px; top: 10px; }
+  .today-top-panels .path-sidebar.is-open { position: absolute; top: auto; right: 18px; bottom: 16px; left: 18px; width: auto; height: min(400px, 75vh); }
+  .today-grid, .today-grid.is-path-open { grid-template-columns: minmax(0, 1fr); }
+  .today-grid .wotd, .today-grid .streak-panel, .today-grid .topics-panel { grid-column: 1; grid-row: auto; }
 }
 /* Gold marks the things that are "lit". */
 .streak.is-on {

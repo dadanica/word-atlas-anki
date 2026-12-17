@@ -165,11 +165,11 @@ export function Today({ paused: _paused = false }: { paused?: boolean }) {
               </button>
             )}
           </div>
+          <LevelPath open={pathOpen} onToggle={() => setPathOpen((v) => !v)} onOpenPlacement={() => setPlacementOpen(true)} onPractice={(level, name) => startModule({ level }, name)} />
       </DailyPlan>
       </div>
 
-      <div className={`today-grid ${pathOpen ? "is-path-open" : ""}`}>
-        <LevelPath open={pathOpen} onToggle={() => setPathOpen((v) => !v)} onOpenPlacement={() => setPlacementOpen(true)} onPractice={(level, name) => startModule({ level }, name)} />
+      <div className="today-grid">
         <WordOfDay />
 
         <section className="panel streak-panel">
@@ -397,7 +397,7 @@ function LevelPath({ open, onToggle, onOpenPlacement, onPractice }: { open: bool
       </button>
       <div className="path-compact" aria-hidden={open}>
         <b>{name}</b>
-        <div className="path-line"><i style={{ height: `${percent}%` }} /><em style={{ height: `${mastered}%` }} /></div>
+        <div className="path-line" style={{ "--seen": `${percent}%`, "--mastered": `${mastered}%` } as React.CSSProperties}><i /><em /></div>
         <small>{percent}%</small>
       </div>
       {open && <div className="path-detail">
