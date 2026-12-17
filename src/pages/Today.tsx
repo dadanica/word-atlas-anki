@@ -4,7 +4,7 @@ import { prefetch, useAtlas, useEntry } from "../atlas/context";
 import { go, openWord } from "../lib/router";
 import { cue } from "../lib/sound";
 import { hashSeed } from "../lib/text";
-import { buildSession, masteredCount, moduleBatch, todayPlan } from "../store/session";
+import { buildSession, masteredCount, moduleBatch, todayPlan, yesterdayStudyIds } from "../store/session";
 import { isMastered } from "../store/srs";
 import { dayKey, store, useStore } from "../store/store";
 import { Highlight, Pronounce } from "../ui/EntryView";
@@ -118,13 +118,7 @@ export function Today({ paused: _paused = false }: { paused?: boolean }) {
   const mastered = masteredCount(progress);
   const yesterday = new Date(now);
   yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayStart = new Date(yesterday);
-  yesterdayStart.setHours(0, 0, 0, 0);
-  const yesterdayEnd = yesterdayStart.getTime() + 24 * 60 * 60 * 1000;
-  const yesterdayWords = new Set([
-    ...Object.entries(progress.cards).filter(([, c]) => c.seen >= yesterdayStart.getTime() && c.seen < yesterdayEnd).map(([id]) => id),
-    ...(progress.revlog ?? []).filter((r) => r.at >= yesterdayStart.getTime() && r.at < yesterdayEnd).map((r) => r.id),
-  ]).size;
+  const yesterdayIds = yesterdayStudyIds(atlas, progress, now);
 
   return (
     <div className="page today">
@@ -135,7 +129,7 @@ export function Today({ paused: _paused = false }: { paused?: boolean }) {
         <h1 className="display">{greeting(now.getHours())}，探索者。</h1>
       </header>
 
-      <DailyPlan days={progress.days} target={settings.dailyNew} todayKey={dayKey(now)} yesterdayWords={yesterdayWords} due={plan.due.length} onTargetChange={(dailyNew) => store.settings({ dailyNew })}>
+      <DailyPlan target={settings.dailyNew} yesterdayKey={dayKey(yesterday)} yesterdayIds={yesterdayIds} todayCount={today?.n ?? 0} due={plan.due.length} onTargetChange={(dailyNew) => store.settings({ dailyNew })}>
           <div className="daily-plan-actions">
             {active || total > 0 ? (
               <button className="btn btn-primary btn-xl" onClick={() => start()}>
@@ -221,17 +215,10 @@ export function Today({ paused: _paused = false }: { paused?: boolean }) {
   );
 }
 
-function DailyPlan({ days, target, todayKey, yesterdayWords, due, onTargetChange, children }: { days: Record<string, { n: number }>; target: number; todayKey: string; yesterdayWords: number; due: number; onTargetChange: (n: number) => void; children: React.ReactNode }) {
+function DailyPlan({ target, yesterdayKey, yesterdayIds, todayCount, due, onTargetChange, children }: { target: number; yesterdayKey: string; yesterdayIds: string[]; todayCount: number; due: number; onTargetChange: (n: number) => void; children: React.ReactNode }) {
   const turn = useRef<{ lastAngle: number; lastX: number; start: number; degrees: number; current: number; mode: "ring" | "center" } | null>(null);
   const [dialValue, setDialValue] = useState(target);
   useEffect(() => { if (!turn.current) setDialValue(target); }, [target]);
-  const today = days[todayKey]?.n ?? 0;
-  const history = Array.from({ length: 7 }, (_, i) => {
-    const date = new Date(`${todayKey}T12:00:00`);
-    date.setDate(date.getDate() - (6 - i));
-    const key = dayKey(date);
-    return { key, label: `${date.getMonth() + 1}/${date.getDate()}`, count: days[key]?.n ?? 0 };
-  });
   const clamp = (n: number) => Math.max(1, Math.min(100, Math.round(n)));
   const angleOf = (e: React.PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -268,13 +255,10 @@ function DailyPlan({ days, target, todayKey, yesterdayWords, due, onTargetChange
         <div className="daily-plan-due"><span>今日待复习</span><strong>{due}</strong><small>词</small></div>
       </div>
       <div className="daily-plan-dashboard">
-        <div className="yesterday-dial" style={{ "--dial-fill": `${Math.min(100, yesterdayWords / Math.max(1, target) * 100)}%` } as React.CSSProperties}>
-          <div><span>昨天共学习</span><strong>{yesterdayWords}</strong><small>个不同单词</small></div>
-        </div>
         <div className="daily-plan-center">
-          <p>今日新词 <strong>{today} <small>/ {target}</small></strong></p>
-          <div className="daily-plan-track" role="progressbar" aria-label="今日新词进度" aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(today, target)}><span style={{ width: `${Math.min(100, today / target * 100)}%` }} /></div>
-          <small>{today >= target ? "今日新词目标已完成" : `还差 ${target - today} 个新词`}</small>
+          <p>今日新词 <strong>{todayCount} <small>/ {target}</small></strong></p>
+          <div className="daily-plan-track" role="progressbar" aria-label="今日新词进度" aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(todayCount, target)}><span style={{ width: `${Math.min(100, todayCount / target * 100)}%` }} /></div>
+          <small>{todayCount >= target ? "今日新词目标已完成" : `还差 ${target - todayCount} 个新词`}</small>
         </div>
         <div className="daily-plan-knob-group">
           <span>每日新词目标</span>
@@ -290,14 +274,61 @@ function DailyPlan({ days, target, todayKey, yesterdayWords, due, onTargetChange
         </div>
       </div>
       {children}
-      <div className="daily-plan-week" aria-label="最近七天新词记录">
-        {history.map((d) => <div key={d.key} className={d.key === todayKey ? "is-today" : ""}>
-          <b>{d.count}</b><span className="daily-plan-bar"><i style={{ height: `${Math.min(100, d.count / target * 100)}%` }} /></span><small>{d.label}</small>
-        </div>)}
-      </div>
-      <p className="daily-plan-note">柱形图记录每天新学的词；昨日表盘统计新学和复习过的不同单词。</p>
+      <YesterdayReview dateKey={yesterdayKey} ids={yesterdayIds} />
     </section>
   );
+}
+
+function YesterdayReview({ dateKey, ids }: { dateKey: string; ids: string[] }) {
+  const atlas = useAtlas();
+  const [examples, setExamples] = useState<Record<string, { en: string; zh: string }>>({});
+  const [checked, setChecked] = useState<string[]>([]);
+  const idsKey = ids.join("|");
+  const storageKey = `word-atlas:recap:${atlas.id}:${dateKey}`;
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+      setChecked(Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : []);
+    } catch { setChecked([]); }
+  }, [storageKey]);
+  useEffect(() => {
+    let live = true;
+    void Promise.all(ids.map(async (id) => {
+      try {
+        const entry = await atlas.entry(id);
+        return [id, { en: entry.ex[0]?.en ?? "", zh: entry.ex[0]?.zh ?? "" }] as const;
+      } catch { return [id, { en: "", zh: "" }] as const; }
+    })).then((items) => { if (live) setExamples(Object.fromEntries(items)); });
+    return () => { live = false; };
+  }, [atlas, idsKey]);
+  const toggle = (id: string) => {
+    setChecked((previous) => {
+      const next = previous.includes(id) ? previous.filter((x) => x !== id) : [...previous, id];
+      try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Keep the checkmark for this visit. */ }
+      return next;
+    });
+  };
+  const done = ids.filter((id) => checked.includes(id)).length;
+  return <div className="yesterday-review">
+    <div className="yesterday-review-head">
+      <div><p className="eyebrow">昨日复习表</p><h4>昨天背过的单词与例句</h4></div>
+      <span>{done} / {ids.length} 已复盘</span>
+    </div>
+    {ids.length ? <ol className="yesterday-review-list">
+      {ids.map((id, i) => {
+        const word = atlas.byId.get(id);
+        if (!word) return null;
+        const example = examples[id];
+        return <li key={id} className={checked.includes(id) ? "is-checked" : ""}>
+          <label><input type="checkbox" checked={checked.includes(id)} onChange={() => toggle(id)} aria-label={`已复盘 ${word.word}`} /><span className="yesterday-review-index">{String(i + 1).padStart(2, "0")}</span></label>
+          <div><button type="button" className="yesterday-review-word" onClick={() => openWord(id)} lang="en">{word.word}</button><p>{word.zh}</p>
+            {example?.en && <blockquote><span lang="en">{example.en}</span>{example.zh && <small>{example.zh}</small>}</blockquote>}
+            {example && !example.en && <small className="yesterday-review-empty">这张词卡暂无例句</small>}
+          </div>
+        </li>;
+      })}
+    </ol> : <p className="yesterday-review-empty">昨天没有词光学习记录。今天学过的单词，明天会出现在这里。</p>}
+  </div>;
 }
 
 function WordOfDay() {

@@ -16,6 +16,23 @@ export function newToday(p: Progress, now = Date.now()) {
   return p.days[dayKey(new Date(now))]?.n ?? 0;
 }
 
+/** Distinct words first seen or reviewed on the previous local calendar day. */
+export function yesterdayStudyIds(atlas: Atlas, p: Progress, now = new Date()) {
+  const start = new Date(now);
+  start.setDate(start.getDate() - 1);
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(now);
+  end.setHours(0, 0, 0, 0);
+  const studied = new Map<string, number>();
+  for (const [id, card] of Object.entries(p.cards)) {
+    if (card.seen >= start.getTime() && card.seen < end.getTime()) studied.set(id, card.seen);
+  }
+  for (const log of p.revlog ?? []) {
+    if (log.at >= start.getTime() && log.at < end.getTime()) studied.set(log.id, log.at);
+  }
+  return [...studied].filter(([id]) => atlas.byId.has(id)).sort((a, b) => a[1] - b[1]).map(([id]) => id);
+}
+
 /** Next unseen words along the learning path, starting at the learner's level. */
 export function nextNew(atlas: Atlas, p: Progress, settings: Settings, count: number) {
   const out: string[] = [];

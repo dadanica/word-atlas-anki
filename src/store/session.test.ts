@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Atlas, WordRef } from "../atlas/types";
-import { answer, applySpellSetting, buildSession, distractors, dueIds, moduleBatch, nextNew, sanitizeSession, todayPlan } from "./session";
+import { answer, applySpellSetting, buildSession, distractors, dueIds, moduleBatch, nextNew, sanitizeSession, todayPlan, yesterdayStudyIds } from "./session";
 import { Rating, type CardState, type Grade } from "./srs";
 import { defaultSettings, emptyProgress, REVLOG_MAX, store, type ActiveSession, type Progress } from "./store";
 
@@ -90,6 +90,21 @@ test("module practice stays within its topic or level and advances past studied 
   assert.deepEqual(moduleBatch(atlas, p, { topic: 1, level: 4 }), [second.id]);
   assert.deepEqual(moduleBatch(atlas, p, { topic: 2 }), [otherTopic.id]);
   assert.deepEqual(moduleBatch(atlas, p, { level: 3 }), [otherLevel.id]);
+});
+
+test("yesterday recap includes new and reviewed words once, excluding today", () => {
+  const fresh = w("fresh", "新词");
+  const reviewed = w("reviewed", "复习词");
+  const today = w("today", "今日词");
+  const atlas = atlasOf([fresh, reviewed, today]);
+  const now = new Date(2026, 11, 17, 12);
+  const yesterday = new Date(2026, 11, 16, 14).getTime();
+  const p: Progress = {
+    ...emptyProgress("test"),
+    cards: { [fresh.id]: { ...dueCard(yesterday), seen: yesterday }, [today.id]: { ...dueCard(now.getTime()), seen: now.getTime() } },
+    revlog: [{ id: fresh.id, g: Rating.Good, at: yesterday + 1000 }, { id: reviewed.id, g: Rating.Good, at: yesterday + 2000 }],
+  };
+  assert.deepEqual(yesterdayStudyIds(atlas, p, now), [fresh.id, reviewed.id]);
 });
 
 test("todayPlan respects explicit now timestamp for newly due cards", () => {

@@ -4263,6 +4263,26 @@ a:hover .mark-needle,
   .path-sidebar { padding: 16px 6px; }
   .path-sidebar.is-open { position: fixed; left: 12px; top: 80px; bottom: 12px; width: min(260px, calc(100vw - 24px)); z-index: 30; box-shadow: var(--shadow-lg); }
 }
+.daily-plan-dashboard { grid-template-columns: minmax(0, 1fr) 190px; }
+.daily-plan-center { grid-column: 1; }
+.daily-plan-knob-group { grid-column: 2; }
+.yesterday-review { border-top: 1px solid var(--line-strong); padding-top: 24px; }
+.yesterday-review-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.yesterday-review-head h4 { margin-top: 7px; font: 600 clamp(22px, 3vw, 30px)/1.2 var(--serif); }
+.yesterday-review-head > span { color: var(--ink-2); white-space: nowrap; }
+.yesterday-review-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.yesterday-review-list li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 14px; padding: 18px; border: 1px solid var(--line-strong); border-radius: 16px; background: var(--paper-2); }
+.yesterday-review-list li.is-checked { opacity: .7; }
+.yesterday-review-list label { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.yesterday-review-list input { width: 20px; height: 20px; accent-color: var(--sage); cursor: pointer; }
+.yesterday-review-index { color: var(--ink-3); font: 600 12px/1 var(--mono); }
+.yesterday-review-word { padding: 0; color: var(--ink); font: 600 22px/1.2 var(--serif); text-align: left; }
+.yesterday-review-word:hover { color: var(--terra); }
+.yesterday-review-list li > div > p { margin-top: 3px; color: var(--ink-2); }
+.yesterday-review-list blockquote { margin: 12px 0 0; padding-left: 12px; border-left: 2px solid var(--ochre); color: var(--ink-2); }
+.yesterday-review-list blockquote small { display: block; margin-top: 5px; color: var(--ink-3); }
+.yesterday-review-empty { color: var(--ink-3); }
+@media (max-width: 640px) { .daily-plan-dashboard { grid-template-columns: minmax(0, 1fr) 130px; } .daily-plan-center { grid-column: 1; grid-row: 1; } .daily-plan-knob-group { grid-column: 2; grid-row: 1; } .yesterday-review-list li { grid-template-columns: 32px minmax(0, 1fr); padding: 14px; } }
 /* Gold marks the things that are "lit". */
 .streak.is-on {
   color: var(--ochre);
