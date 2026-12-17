@@ -129,7 +129,11 @@ export function Today({ paused: _paused = false }: { paused?: boolean }) {
         <h1 className="display">{greeting(now.getHours())}，探索者。</h1>
       </header>
 
-      <DailyPlan target={settings.dailyNew} yesterdayKey={dayKey(yesterday)} yesterdayIds={yesterdayIds} todayCount={today?.n ?? 0} due={plan.due.length} onTargetChange={(dailyNew) => store.settings({ dailyNew })}>
+      <div className="today-top-panels">
+        <section className="panel yesterday-review-panel" aria-label="昨日复习表">
+          <YesterdayReview dateKey={dayKey(yesterday)} ids={yesterdayIds} />
+        </section>
+      <DailyPlan target={settings.dailyNew} todayCount={today?.n ?? 0} due={plan.due.length} onTargetChange={(dailyNew) => store.settings({ dailyNew })}>
           <div className="daily-plan-actions">
             {active || total > 0 ? (
               <button className="btn btn-primary btn-xl" onClick={() => start()}>
@@ -162,6 +166,7 @@ export function Today({ paused: _paused = false }: { paused?: boolean }) {
             )}
           </div>
       </DailyPlan>
+      </div>
 
       <div className={`today-grid ${pathOpen ? "is-path-open" : ""}`}>
         <LevelPath open={pathOpen} onToggle={() => setPathOpen((v) => !v)} onOpenPlacement={() => setPlacementOpen(true)} onPractice={(level, name) => startModule({ level }, name)} />
@@ -215,7 +220,7 @@ export function Today({ paused: _paused = false }: { paused?: boolean }) {
   );
 }
 
-function DailyPlan({ target, yesterdayKey, yesterdayIds, todayCount, due, onTargetChange, children }: { target: number; yesterdayKey: string; yesterdayIds: string[]; todayCount: number; due: number; onTargetChange: (n: number) => void; children: React.ReactNode }) {
+function DailyPlan({ target, todayCount, due, onTargetChange, children }: { target: number; todayCount: number; due: number; onTargetChange: (n: number) => void; children: React.ReactNode }) {
   const turn = useRef<{ lastAngle: number; lastX: number; start: number; degrees: number; current: number; mode: "ring" | "center" } | null>(null);
   const [dialValue, setDialValue] = useState(target);
   useEffect(() => { if (!turn.current) setDialValue(target); }, [target]);
@@ -274,7 +279,6 @@ function DailyPlan({ target, yesterdayKey, yesterdayIds, todayCount, due, onTarg
         </div>
       </div>
       {children}
-      <YesterdayReview dateKey={yesterdayKey} ids={yesterdayIds} />
     </section>
   );
 }
