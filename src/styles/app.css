@@ -4476,6 +4476,44 @@ a:hover .mark-needle,
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--terra) 18%, transparent);
 }
 
+.learn-scratchpad {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  width: min(344px, calc(100vw - 32px));
+  height: 46px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--shadow-lg);
+}
+.learn-scratchpad-handle {
+  flex: 0 0 42px;
+  height: 100%;
+  color: var(--ink-3);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  letter-spacing: -3px;
+  font-size: 18px;
+}
+.learn-scratchpad-handle:active { cursor: grabbing; }
+.learn-scratchpad input {
+  min-width: 0;
+  flex: 1;
+  height: 100%;
+  padding: 0 12px 0 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 500 15px/1.2 var(--sans);
+}
+.learn-scratchpad:focus-within { border-color: var(--terra); }
+.learn-scratchpad input::placeholder { color: var(--ink-3); font-size: 12px; }
+
 /* Keep the daily plan calm and readable beside the review board. */
 .today-top-panels .daily-plan {
   display: flex;

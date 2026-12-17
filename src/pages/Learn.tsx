@@ -142,6 +142,7 @@ function Runner({ session }: { session: ActiveSession }) {
   const retryStep = () => setStepRetry((k) => k + 1);
   return (
     <div className="learn">
+      <FloatingScratchpad />
       <header className="learn-top">
         <button className="icon-btn" onClick={exit} aria-label="暂停并返回">
           <X size={22} />
@@ -165,6 +166,31 @@ function Runner({ session }: { session: ActiveSession }) {
       </main>
     </div>
   );
+}
+
+function FloatingScratchpad() {
+  const [text, setText] = useState("");
+  const [position, setPosition] = useState(() => ({ x: Math.max(16, window.innerWidth - 376), y: 96 }));
+  const drag = useRef<{ pointerId: number; x: number; y: number; startX: number; startY: number } | null>(null);
+  useEffect(() => {
+    if (!text) return;
+    const timer = window.setTimeout(() => setText(""), 3000);
+    return () => window.clearTimeout(timer);
+  }, [text]);
+  const move = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const active = drag.current;
+    if (!active || e.pointerId !== active.pointerId) return;
+    setPosition({
+      x: Math.max(8, Math.min(window.innerWidth - 80, active.startX + e.clientX - active.x)),
+      y: Math.max(8, Math.min(window.innerHeight - 48, active.startY + e.clientY - active.y)),
+    });
+  };
+  return <div className="learn-scratchpad" style={{ left: position.x, top: position.y }}>
+    <button type="button" className="learn-scratchpad-handle" aria-label="拖动临时输入框"
+      onPointerDown={(e) => { drag.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, startX: position.x, startY: position.y }; e.currentTarget.setPointerCapture(e.pointerId); }}
+      onPointerMove={move} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>⋮⋮</button>
+    <input value={text} onChange={(e) => setText(e.target.value)} placeholder="随手写一写，停笔 3 秒后清空" aria-label="临时输入，停止输入三秒后清空" autoComplete="off" spellCheck={false} />
+  </div>;
 }
 
 function useStepTimer() {
