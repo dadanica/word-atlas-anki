@@ -1,4 +1,4 @@
-import { ArrowRight, Flame, Keyboard, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Flame, Keyboard, RotateCcw, Sparkles } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { prefetch, useAtlas, useEntry } from "../atlas/context";
 import { go, openWord } from "../lib/router";
@@ -67,6 +67,7 @@ export function Today({ paused: _paused = false }: { paused?: boolean }) {
   const goal = settings.dailyNew + Math.min(plan.due.length, 60);
   const doneToday = today?.r ?? 0;
   const [placementOpen, setPlacementOpen] = useState(false);
+  const [pathOpen, setPathOpen] = useState(false);
   const mistakeIds = useMemo(() => progress.mistakes.filter((id) => atlas.byId.has(id)), [atlas, progress.mistakes]);
 
   const start = (opts?: { reviewOnly?: boolean; newOnly?: boolean; extra?: number }) => {
@@ -168,8 +169,8 @@ export function Today({ paused: _paused = false }: { paused?: boolean }) {
           </div>
       </DailyPlan>
 
-      <div className="today-grid">
-        <LevelPath onOpenPlacement={() => setPlacementOpen(true)} onPractice={(level, name) => startModule({ level }, name)} />
+      <div className={`today-grid ${pathOpen ? "is-path-open" : ""}`}>
+        <LevelPath open={pathOpen} onToggle={() => setPathOpen((v) => !v)} onOpenPlacement={() => setPlacementOpen(true)} onPractice={(level, name) => startModule({ level }, name)} />
         <WordOfDay />
 
         <section className="panel streak-panel">
@@ -332,59 +333,48 @@ function WordOfDay() {
   );
 }
 
-function LevelPath({ onOpenPlacement, onPractice }: { onOpenPlacement: () => void; onPractice: (level: number, name: string) => void }) {
+function LevelPath({ open, onToggle, onOpenPlacement, onPractice }: { open: boolean; onToggle: () => void; onOpenPlacement: () => void; onPractice: (level: number, name: string) => void }) {
   const atlas = useAtlas();
   const cards = useStore((s) => s.progress.cards);
-  const start = useStore((s) => s.settings.startLevel);
-  const levels = useMemo(() => {
-    const out = atlas.cefr.map((name) => ({ name, total: 0, seen: 0, mastered: 0 }));
+  const selected = useStore((s) => s.settings.startLevel);
+  const level = Math.max(0, Math.min(atlas.cefr.length - 1, selected));
+  const counts = useMemo(() => {
+    const out = { total: 0, seen: 0, mastered: 0 };
     for (const w of atlas.words) {
-      const l = out[w.cefr];
-      l.total++;
+      if (w.cefr !== level) continue;
+      out.total++;
       const c = cards[w.id];
       if (c) {
-        l.seen++;
-        if (isMastered(c)) l.mastered++;
+        out.seen++;
+        if (isMastered(c)) out.mastered++;
       }
     }
     return out;
-  }, [atlas, cards]);
+  }, [atlas, cards, level]);
   const NAMES = ["入门", "基础", "进阶", "中高", "高级", "精通"];
+  const name = atlas.cefr[level];
+  const percent = Math.round(counts.seen / Math.max(1, counts.total) * 100);
+  const mastered = Math.round(counts.mastered / Math.max(1, counts.total) * 100);
   return (
-    <section className="panel path-panel">
-      <div className="panel-head">
-        <h3 className="eyebrow">学习路线 · 从 A1 到 C2</h3>
-        <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", justifyContent: "flex-end" }}>
-          <span className="legend">
-            <i className="lg-seen" /> 已学 <i className="lg-done" /> 已掌握
-          </span>
-          <button type="button" className="link" onClick={onOpenPlacement}>
-            <Sparkles size={14} /> 2 分钟测词汇量
-          </button>
-        </div>
+    <aside className={`panel path-panel path-sidebar ${open ? "is-open" : "is-collapsed"}`} aria-label={`${name} ${NAMES[level]}阶段进度`}>
+      <button className="path-toggle" type="button" onClick={onToggle} aria-expanded={open} aria-label={open ? "收起阶段侧栏" : `展开${name}阶段侧栏`}>
+        {open ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}
+      </button>
+      <div className="path-compact" aria-hidden={open}>
+        <b>{name}</b>
+        <div className="path-line"><i style={{ height: `${percent}%` }} /><em style={{ height: `${mastered}%` }} /></div>
+        <small>{percent}%</small>
       </div>
-      <ol className="route">
-        {levels.map((l, i) => {
-          const seen = l.seen / Math.max(1, l.total);
-          const done = l.mastered / Math.max(1, l.total);
-          return (
-            <li key={l.name} className={`${i === start ? "is-start" : ""} ${l.seen ? "is-on" : ""}`}>
-              <button onClick={() => onPractice(i, `${l.name} ${NAMES[i]}`)} aria-label={`练习 ${l.name} ${NAMES[i]}，已学 ${l.seen} / ${l.total}`}>
-                <span className="station" style={{ "--seen": seen, "--done": done } as React.CSSProperties}>
-                  <b>{l.name}</b>
-                </span>
-                <span className="station-name">{NAMES[i]}</span>
-                <span className="station-count">
-                  {l.seen}
-                  <small>/{l.total}</small>
-                </span>
-                {i === start && <span className="station-flag">起点</span>}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-    </section>
+      {open && <div className="path-detail">
+        <p className="eyebrow">当前阶段</p>
+        <h3>{name} <span>{NAMES[level]}</span></h3>
+        <div className="path-progress"><i style={{ height: `${percent}%` }} /><em style={{ height: `${mastered}%` }} /></div>
+        <div className="path-detail-stats"><strong>{counts.seen}<small> / {counts.total}</small></strong><span>已学单词 · {percent}%</span><span>已掌握 {counts.mastered} · {mastered}%</span></div>
+        <button className="btn btn-primary" onClick={() => onPractice(level, `${name} ${NAMES[level]}`)}>练习当前阶段 <ArrowRight size={16} /></button>
+        <button className="link" onClick={() => go({ page: "me" })}>更换阶段</button>
+        <button className="link" onClick={onOpenPlacement}><Sparkles size={14} /> 测词汇量</button>
+      </div>}
+    </aside>
   );
 }
 
