@@ -58,14 +58,6 @@ const STATUS: [Status, string][] = [
 ];
 
 type View = "grid" | "list" | "galaxy";
-function readView(): View {
-  try {
-    const v = localStorage.getItem("word-atlas:view");
-    return v === "list" || v === "galaxy" ? v : "grid";
-  } catch {
-    return "grid";
-  }
-}
 
 export function AtlasPage({
   route,
@@ -90,16 +82,11 @@ export function AtlasPage({
   const [view, setViewState] = useState<View>(() =>
     route.view === "galaxy" || route.view === "list" || route.view === "grid"
       ? route.view
-      : readView(),
+      : "grid",
   );
   // Follow the URL when a link switches views while this page is already open.
   useEffect(() => {
-    if (
-      route.view === "grid" ||
-      route.view === "list" ||
-      route.view === "galaxy"
-    )
-      setViewState(route.view);
+    setViewState(route.view === "list" || route.view === "galaxy" ? route.view : "grid");
   }, [route.view]);
   const setView = (v: View) => {
     setViewState(v);
@@ -117,13 +104,6 @@ export function AtlasPage({
   const topic = route.topic;
   const level = route.level;
 
-  useEffect(() => {
-    try {
-      localStorage.setItem("word-atlas:view", view);
-    } catch {
-      /* optional */
-    }
-  }, [view]);
 
   const savedSet = useMemo(() => {
     const out = new Set<string>();
