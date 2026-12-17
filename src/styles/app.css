@@ -4282,7 +4282,7 @@ a:hover .mark-needle,
 .yesterday-review-list blockquote { margin: 12px 0 0; padding-left: 12px; border-left: 2px solid var(--ochre); color: var(--ink-2); }
 .yesterday-review-list blockquote small { display: block; margin-top: 5px; color: var(--ink-3); }
 .yesterday-review-empty { color: var(--ink-3); }
-.yesterday-review-list { grid-auto-flow: column; grid-template-rows: repeat(3, 150px); grid-auto-columns: minmax(220px, calc((100% - 20px) / 3)); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-inline: contain; padding-bottom: 12px; }
+.yesterday-review-list { grid-auto-flow: column; grid-template-rows: repeat(3, 150px); grid-auto-columns: calc((100% - 20px) / 3); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-inline: contain; padding-bottom: 12px; }
 .yesterday-review-list li { height: 150px; min-width: 0; grid-template-columns: 26px minmax(0, 1fr); gap: 8px; padding: 12px; scroll-snap-align: start; overflow: auto; }
 .yesterday-review-list label { gap: 7px; }
 .yesterday-review-list input { width: 17px; height: 17px; }
@@ -4291,7 +4291,7 @@ a:hover .mark-needle,
 .yesterday-review-list blockquote { margin-top: 7px; padding-left: 8px; font-size: 12px; line-height: 1.35; }
 .yesterday-review-list blockquote small { font-size: 11px; }
 @media (max-width: 640px) { .daily-plan-dashboard { grid-template-columns: minmax(0, 1fr) 130px; } .daily-plan-center { grid-column: 1; grid-row: 1; } .daily-plan-knob-group { grid-column: 2; grid-row: 1; } .yesterday-review-list li { grid-template-columns: 32px minmax(0, 1fr); padding: 14px; } }
-@media (max-width: 640px) { .yesterday-review-list { grid-auto-columns: minmax(220px, 85%); } .yesterday-review-list li { grid-template-columns: 26px minmax(0, 1fr); padding: 12px; } }
+@media (max-width: 640px) { .yesterday-review-list { grid-auto-columns: 85%; } .yesterday-review-list li { grid-template-columns: 26px minmax(0, 1fr); padding: 12px; } }
 /* Gold marks the things that are "lit". */
 .streak.is-on {
   color: var(--ochre);
