@@ -2034,6 +2034,15 @@ code {
   will-change: transform;
   transition: box-shadow 0.35s var(--ease), border-color 0.3s;
 }
+.tile-recap { gap: 10px; padding: 18px; overflow: hidden; }
+.tile-recap-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tile-recap-head .tile-word { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-recap-head .tile-lv { margin-left: auto; }
+.tile-recap-check { display: grid; place-items: center; flex: 0 0 22px; width: 22px; height: 22px; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--sage); font-weight: 700; }
+.tile-recap-gloss { display: flex; gap: 12px; color: var(--ink-2); font-size: 14px; }
+.tile-recap-gloss small { color: var(--ink-3); font: 600 12px/1.5 var(--mono); }
+.tile-recap-example { display: grid; align-content: start; gap: 6px; min-height: 0; overflow: hidden; margin-left: 34px; padding-left: 12px; border-left: 2px solid var(--ochre); color: var(--ink-2); font-size: 13px; line-height: 1.35; }
+.tile-recap-example small { color: var(--ink-3); font-size: 12px; }
 .tile:hover {
   border-color: var(--line-strong);
   box-shadow: 0 22px 40px -24px rgba(30, 38, 64, 0.45);

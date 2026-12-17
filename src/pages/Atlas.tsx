@@ -32,7 +32,6 @@ import {
   type PlaylistState,
   type PlaylistTrack,
 } from "../lib/audio";
-import { morphFrom } from "../lib/motion";
 import { go, openWord, type Route } from "../lib/router";
 import { isChinese, matchSense, searchAtlas } from "../lib/search";
 import { cue } from "../lib/sound";
@@ -716,12 +715,9 @@ function VirtualGrid({
   const box = useRef<HTMLDivElement>(null);
   const width = useWidth(box);
   const gap = width < 560 ? 10 : 16;
-  const cols = Math.max(
-    2,
-    Math.floor((width + gap) / ((width < 560 ? 150 : 188) + gap)),
-  );
+  const cols = width < 560 ? 1 : width < 900 ? 2 : 3;
   const cell = (width - gap * (cols - 1)) / cols;
-  const rowH = cell + (width < 560 ? 62 : 74) + gap;
+  const rowH = 232 + gap;
   const rows = Math.ceil(items.length / cols);
   const [a, b] = useWindowRange(box, rowH, rows);
   const visible: React.ReactNode[] = [];
@@ -740,36 +736,17 @@ function VirtualGrid({
         visible.push(
           <button
             key={w.id}
-            className={`tile ${st}`}
+            className={`tile tile-recap ${st}`}
             style={{
               transform: `translate(${c * (cell + gap)}px, ${r * rowH}px)`,
               width: cell,
               height: rowH - gap,
             }}
-            onClick={(e) =>
-              morphFrom(
-                e.currentTarget.querySelector<HTMLElement>(".illo"),
-                () => openWord(w.id),
-              )
-            }
+            onClick={() => openWord(w.id)}
           >
-            <Illustration
-              src={atlas.img(w, "thumb")}
-              word={w.word}
-              topic={w.topic}
-            />
-            <span className="tile-no">
-              № {String(w.order + 1).padStart(4, "0")}
-            </span>
-            <span className="tile-text">
-              <span className="tile-word" lang="en">
-                {w.word}
-              </span>
-              <span className={`tile-lv lv-${atlas.cefr[w.cefr]}`}>
-                {atlas.cefr[w.cefr]}
-              </span>
-              <span className="tile-zh">{glossFor(w, query)}</span>
-            </span>
+            <span className="tile-recap-head"><span className="tile-recap-check" aria-hidden="true">{st ? "✓" : ""}</span><span className="tile-word" lang="en">{w.word}</span><span className={`tile-lv lv-${atlas.cefr[w.cefr]}`}>{atlas.cefr[w.cefr]}</span></span>
+            <span className="tile-recap-gloss"><small>{String(w.order + 1).padStart(2, "0")}</small>{glossFor(w, query)}</span>
+            <AtlasExample id={w.id} />
           </button>,
         );
       }
@@ -778,6 +755,17 @@ function VirtualGrid({
       {visible}
     </div>
   );
+}
+
+function AtlasExample({ id }: { id: string }) {
+  const atlas = useAtlas();
+  const [example, setExample] = useState<{ en: string; zh: string } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void atlas.entry(id).then((entry) => { if (live) setExample(entry.ex[0] ?? null); }).catch(() => { if (live) setExample(null); });
+    return () => { live = false; };
+  }, [atlas, id]);
+  return <span className="tile-recap-example">{example ? <><span lang="en">{example.en}</span><small>{example.zh}</small></> : <small>暂无例句</small>}</span>;
 }
 
 function VirtualList({
