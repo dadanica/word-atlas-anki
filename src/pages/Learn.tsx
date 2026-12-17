@@ -171,10 +171,27 @@ function Runner({ session }: { session: ActiveSession }) {
 function FloatingScratchpad() {
   const [text, setText] = useState("");
   const [position, setPosition] = useState(() => ({ x: Math.max(16, window.innerWidth - 376), y: 96 }));
+  const input = useRef<HTMLInputElement>(null);
   const drag = useRef<{ pointerId: number; x: number; y: number; startX: number; startY: number } | null>(null);
   useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.key.length !== 1 || e.key === " ") return;
+      const target = e.target as HTMLElement;
+      if (target.isContentEditable || target.closest("input, textarea, select, [contenteditable='true']")) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setText((previous) => previous + e.key);
+      input.current?.focus();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, []);
+  useEffect(() => {
     if (!text) return;
-    const timer = window.setTimeout(() => setText(""), 3000);
+    const timer = window.setTimeout(() => {
+      setText("");
+      if (document.activeElement === input.current) input.current?.blur();
+    }, 3000);
     return () => window.clearTimeout(timer);
   }, [text]);
   const move = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -189,7 +206,7 @@ function FloatingScratchpad() {
     <button type="button" className="learn-scratchpad-handle" aria-label="拖动临时输入框"
       onPointerDown={(e) => { drag.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, startX: position.x, startY: position.y }; e.currentTarget.setPointerCapture(e.pointerId); }}
       onPointerMove={move} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>⋮⋮</button>
-    <input value={text} onChange={(e) => setText(e.target.value)} placeholder="随手写一写，停笔 3 秒后清空" aria-label="临时输入，停止输入三秒后清空" autoComplete="off" spellCheck={false} />
+    <input ref={input} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") input.current?.blur(); }} placeholder="直接打字，停笔 3 秒后清空" aria-label="临时输入，停止输入三秒后清空" autoComplete="off" spellCheck={false} />
   </div>;
 }
 
