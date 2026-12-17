@@ -11,7 +11,6 @@ import { Highlight, Pronounce } from "../ui/EntryView";
 import { Illustration } from "../ui/Illustration";
 import { Ring } from "../ui/Ring";
 
-const Galaxy = lazy(() => import("../galaxy/Galaxy").then((m) => ({ default: m.Galaxy })));
 const PlacementModal = lazy(() => import("../ui/PlacementModal").then((m) => ({ default: m.PlacementModal })));
 
 const BRAND = `${import.meta.env.BASE_URL}brand`;
@@ -35,7 +34,7 @@ export function streakOf(days: Record<string, { r: number }>) {
   return n;
 }
 
-export function Today({ paused = false }: { paused?: boolean }) {
+export function Today({ paused: _paused = false }: { paused?: boolean }) {
   const atlas = useAtlas();
   const progress = useStore((s) => s.progress);
   const settings = useStore((s) => s.settings);
@@ -246,7 +245,7 @@ export function Today({ paused = false }: { paused?: boolean }) {
         </section>
 
         <LevelPath onOpenPlacement={() => setPlacementOpen(true)} onPractice={(level, name) => startModule({ level }, name)} />
-        <GalaxyPanel learned={learned} total={atlas.count} paused={paused} />
+        <DailyPlan days={progress.days} target={settings.dailyNew} todayKey={dayKey(now)} onTargetChange={(dailyNew) => store.settings({ dailyNew })} />
         <Topics onPractice={(topic, name) => startModule({ topic }, name)} />
       </div>
       {placementOpen && (
@@ -258,36 +257,46 @@ export function Today({ paused = false }: { paused?: boolean }) {
   );
 }
 
-function GalaxyPanel({ learned, total, paused }: { learned: number; total: number; paused: boolean }) {
-  const today = useStore((s) => s.progress.days[dayKey()]);
-  const ids = useStore((s) => s.progress.cards);
-  const todayIds = useMemo(() => {
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    return Object.entries(ids)
-      .filter(([, c]) => c.seen >= start.getTime())
-      .map(([id]) => id);
-  }, [ids]);
-  void today;
+function DailyPlan({ days, target, todayKey, onTargetChange }: { days: Record<string, { n: number }>; target: number; todayKey: string; onTargetChange: (n: number) => void }) {
+  const [draft, setDraft] = useState(String(target));
+  useEffect(() => setDraft(String(target)), [target]);
+  const today = days[todayKey]?.n ?? 0;
+  const history = Array.from({ length: 7 }, (_, i) => {
+    const date = new Date(`${todayKey}T12:00:00`);
+    date.setDate(date.getDate() - (6 - i));
+    const key = dayKey(date);
+    return { key, label: `${date.getMonth() + 1}/${date.getDate()}`, count: days[key]?.n ?? 0 };
+  });
+  const save = () => {
+    const n = Number(draft);
+    if (!Number.isFinite(n)) return setDraft(String(target));
+    const clamped = Math.max(1, Math.min(100, Math.round(n)));
+    setDraft(String(clamped));
+    onTargetChange(clamped);
+  };
   return (
-    <section className="galaxy-panel" onClick={() => go({ page: "atlas", view: "galaxy" })} role="link" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && go({ page: "atlas", view: "galaxy" })}>
-      {paused ? (
-        <div className="galaxy galaxy-mini" aria-hidden="true" />
-      ) : (
-        <Suspense fallback={<div className="galaxy galaxy-mini" aria-hidden="true" />}>
-          <Galaxy mode="mini" highlight={todayIds} paused={paused} />
-        </Suspense>
-      )}
-      <div className="galaxy-panel-copy">
-        <p className="eyebrow eyebrow-light">你的词汇星图</p>
-        <h3>
-          已点亮 <b>{learned.toLocaleString()}</b> 颗星
-        </h3>
-        <p>{learned ? `还有 ${(total - learned).toLocaleString()} 颗在等你。金色是今天新点亮的。` : `${total.toLocaleString()} 个词是 ${total.toLocaleString()} 颗星。学会一个，就点亮一颗。`}</p>
-        <span className="btn btn-glass">
-          进入星图 <ArrowRight size={18} />
-        </span>
+    <section className="panel daily-plan">
+      <div className="panel-head">
+        <div>
+          <p className="eyebrow">每日单词计划</p>
+          <h3>每天认识一点新词</h3>
+        </div>
+        <label className="daily-plan-target">每日目标
+          <input type="number" min={1} max={100} inputMode="numeric" aria-label="每日新词目标" value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+          <span>词</span>
+        </label>
       </div>
+      <div className="daily-plan-today">
+        <strong>{today}<small> / {target} 个新词</small></strong>
+        <span>{today >= target ? "今日目标已完成" : `还差 ${target - today} 个词`}</span>
+      </div>
+      <div className="daily-plan-track" role="progressbar" aria-label="今日新词进度" aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(today, target)}><span style={{ width: `${Math.min(100, today / target * 100)}%` }} /></div>
+      <div className="daily-plan-week" aria-label="最近七天新词记录">
+        {history.map((d) => <div key={d.key} className={d.key === todayKey ? "is-today" : ""}>
+          <b>{d.count}</b><span className="daily-plan-bar"><i style={{ height: `${Math.min(100, d.count / target * 100)}%` }} /></span><small>{d.label}</small>
+        </div>)}
+      </div>
+      <p className="daily-plan-note">图表显示每天学过的新词数，按当前目标对照；到期复习另行安排。</p>
     </section>
   );
 }
