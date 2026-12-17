@@ -275,7 +275,7 @@ function DailyPlan({ target, todayCount, due, onTargetChange, children }: { targ
             <div className="daily-plan-knob-face" style={{ transform: `rotate(${(dialValue - 1) / 99 * 280 - 140}deg)` }}><i /></div>
             <strong>{dialValue}</strong>
           </div>
-          <small>拖动旋转或左右拖动中心 · 滚轮和方向键微调</small>
+          <small>拖动调整 · 滚轮或方向键微调</small>
         </div>
       </div>
       {children}

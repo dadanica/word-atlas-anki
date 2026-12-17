@@ -4476,3 +4476,70 @@ a:hover .mark-needle,
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--terra) 18%, transparent);
 }
 
+/* Keep the daily plan calm and readable beside the review board. */
+.today-top-panels .daily-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.today-top-panels .daily-plan .panel-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.today-top-panels .daily-plan h3 { font-size: clamp(23px, 2.2vw, 29px); }
+.today-top-panels .daily-plan-due {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--paper-2);
+  font-size: 14px;
+}
+.today-top-panels .daily-plan-due strong { margin-left: auto; font-size: 30px; }
+.today-top-panels .daily-plan-dashboard {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 22px;
+}
+.today-top-panels .daily-plan-knob-group { order: -1; gap: 8px; }
+.today-top-panels .daily-plan-knob-group > span { font-size: 14px; }
+.today-top-panels .daily-plan-knob-group > small { max-width: none; font-size: 11px; }
+.today-top-panels .daily-plan-center { width: 100%; gap: 10px; }
+.today-top-panels .daily-plan-center p { font-size: 14px; }
+.today-top-panels .daily-plan-center strong { font-size: 29px; }
+.today-top-panels .daily-plan-track { height: 8px; }
+.today-top-panels .daily-plan-actions { width: 100%; align-self: stretch; }
+.today-top-panels .daily-plan-actions .btn-primary { width: 100%; justify-content: center; }
+.today-top-panels .path-sidebar {
+  width: 54px;
+  right: 12px;
+  border: 0;
+  border-left: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.today-top-panels .path-sidebar .path-compact { gap: 13px; }
+.today-top-panels .path-sidebar .path-compact b { font-size: 15px; }
+.today-top-panels .path-sidebar .path-line { width: 7px; }
+.today-top-panels .path-sidebar .path-compact small { font-size: 11px; }
+.today-top-panels .path-sidebar.is-open {
+  width: min(250px, calc(100% - 36px));
+  right: 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: 18px;
+  background: var(--paper-2);
+}
+@media (max-width: 640px) {
+  .today-top-panels .daily-plan { gap: 18px; }
+  .today-top-panels .daily-plan-dashboard { gap: 20px; }
+  .today-top-panels .path-sidebar { right: 18px; width: auto; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--paper-2); }
+  .today-top-panels .path-sidebar .path-line { width: auto; }
+}
+
