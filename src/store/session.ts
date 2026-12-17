@@ -152,6 +152,30 @@ export function buildSession(
   return { id: `s${seed}`, started: seed, steps, index: 0, graded: {}, newIds, reviewIds };
 }
 
+/** Change the active route without discarding a paused learning session. */
+export function activateJourney(p: Progress, session: ActiveSession): Progress {
+  return {
+    ...p,
+    session,
+    journeySession: null,
+    moduleSessions: p.session?.scope && !p.session.finished
+      ? { ...p.moduleSessions, [p.session.scope]: p.session }
+      : p.moduleSessions,
+  };
+}
+
+export function activateModule(p: Progress, session: ActiveSession): Progress {
+  const moduleSessions = { ...p.moduleSessions };
+  if (session.scope) delete moduleSessions[session.scope];
+  if (p.session?.scope && !p.session.finished) moduleSessions[p.session.scope] = p.session;
+  return {
+    ...p,
+    session,
+    journeySession: p.session && !p.session.scope && !p.session.finished ? p.session : p.journeySession,
+    moduleSessions,
+  };
+}
+
 /**
  * When spelling quizzes are disabled, rewrite remaining un-answered "spell" steps
  * in an active session into non-spell quizzes so the toggle takes effect live.

@@ -54,6 +54,10 @@ export interface Progress {
   days: Record<string, DayStat>;
   typing: TypingRound[];
   session: ActiveSession | null;
+  /** Paused home journey while a topic or level session is active. */
+  journeySession?: ActiveSession | null;
+  /** Paused topic and level sessions, keyed by their visible label. */
+  moduleSessions?: Record<string, ActiveSession>;
   /** Rolling list of recent mistakes, newest first. */
   mistakes: string[];
   /** Compact FSRS review log, capped at the latest 5,000 entries. */
@@ -175,9 +179,13 @@ export function sanitizeProgress(v: unknown, datasetId: string): Progress {
           isObj(t) && num(t.at, 0) && ["word", "sentence", "dictation"].includes(t.mode as string) && num(t.items, 0) && num(t.wpm, 0, 400) && num(t.accuracy, 0, 100),
       )
       .slice(-500);
-  const s = v.session;
-  if (isObj(s) && typeof s.id === "string" && num(s.started, 0) && Array.isArray(s.steps) && num(s.index, 0) && isObj(s.graded) && Array.isArray(s.newIds) && Array.isArray(s.reviewIds))
-    out.session = s as unknown as ActiveSession;
+  const validSession = (s: unknown): s is ActiveSession => isObj(s) && typeof s.id === "string" && num(s.started, 0) && Array.isArray(s.steps) && num(s.index, 0) && isObj(s.graded) && Array.isArray(s.newIds) && Array.isArray(s.reviewIds);
+  if (validSession(v.session)) out.session = v.session;
+  if (validSession(v.journeySession) && !v.journeySession.scope && !v.journeySession.finished) out.journeySession = v.journeySession;
+  if (isObj(v.moduleSessions)) {
+    const sessions = Object.entries(v.moduleSessions).filter(([key, s]) => key.length <= 80 && validSession(s) && s.scope === key && !s.finished);
+    if (sessions.length) out.moduleSessions = Object.fromEntries(sessions.slice(0, 30)) as Record<string, ActiveSession>;
+  }
   return out;
 }
 
@@ -224,6 +232,7 @@ let writeGen = 0;
 
 function progressScore(p: Progress): { ts: number; size: number } {
   let ts = p.session ? (p.session.finished ?? p.session.started) : 0;
+  ts = Math.max(ts, p.journeySession?.started ?? 0, ...Object.values(p.moduleSessions ?? {}).map((s) => s.started));
   let reps = 0;
   const cards = Object.values(p.cards);
   for (const c of cards) {
@@ -248,6 +257,8 @@ function progressScore(p: Progress): { ts: number; size: number } {
     (p.known?.length ?? 0) +
     (p.revlog?.length ?? 0) +
     p.typing.length +
+    (p.journeySession ? 1 : 0) +
+    Object.keys(p.moduleSessions ?? {}).length +
     dayTotal;
   return { ts, size };
 }

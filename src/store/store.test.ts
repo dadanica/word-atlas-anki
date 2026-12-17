@@ -38,6 +38,19 @@ test("keeps a well-formed session", () => {
   assert.equal(p.session?.id, "s1");
 });
 
+test("keeps separate paused journey and module sessions across reloads", () => {
+  const moduleSession = { ...session, id: "topic-1", scope: "教育" };
+  const p = sanitizeProgress({
+    version: 2,
+    session: moduleSession,
+    journeySession: session,
+    moduleSessions: { 教育: moduleSession, invalid: { ...session, scope: "职场" } },
+  }, "x");
+  assert.equal(p.journeySession?.id, "s1");
+  assert.equal(p.moduleSessions?.教育.id, "topic-1");
+  assert.equal(p.moduleSessions?.invalid, undefined);
+});
+
 test("drops a session missing newIds/reviewIds/started without losing other progress", () => {
   for (const key of ["newIds", "reviewIds", "started"] as const) {
     const { [key]: _drop, ...partial } = session;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Atlas, WordRef } from "../atlas/types";
-import { answer, applySpellSetting, buildSession, distractors, dueIds, moduleBatch, nextNew, sanitizeSession, todayPlan, yesterdayStudyIds } from "./session";
+import { activateJourney, activateModule, answer, applySpellSetting, buildSession, distractors, dueIds, moduleBatch, nextNew, sanitizeSession, todayPlan, yesterdayStudyIds } from "./session";
 import { Rating, type CardState, type Grade } from "./srs";
 import { defaultSettings, emptyProgress, REVLOG_MAX, store, type ActiveSession, type Progress } from "./store";
 
@@ -35,6 +35,25 @@ const dueCard = (due: number): CardState => ({
   st: 2,
   last: due - 1000,
   seen: due - 2000,
+});
+
+test("journey and topic sessions resume at their own positions", () => {
+  const base = { started: 1, steps: [{ id: "w1", kind: "intro" as const }, { id: "w2", kind: "intro" as const }], graded: {}, newIds: ["w1", "w2"], reviewIds: [] };
+  const journey: ActiveSession = { ...base, id: "journey", index: 1 };
+  const education: ActiveSession = { ...base, id: "education", scope: "教育", index: 0 };
+  const science: ActiveSession = { ...base, id: "science", scope: "科学", index: 0 };
+  const p0 = { ...emptyProgress("test"), session: journey };
+  const p1 = activateModule(p0, education);
+  assert.equal(p1.journeySession?.id, "journey");
+  const p2 = activateModule(p1, science);
+  assert.equal(p2.moduleSessions?.教育.id, "education");
+  const p3 = activateJourney(p2, p2.journeySession!);
+  assert.equal(p3.session?.id, "journey");
+  assert.equal(p3.session?.index, 1);
+  assert.equal(p3.moduleSessions?.科学.id, "science");
+  const p4 = activateModule(p3, p3.moduleSessions!.教育);
+  assert.equal(p4.session?.id, "education");
+  assert.equal(p4.journeySession?.index, 1);
 });
 
 test("never offers a distractor that shares any meaning with the answer", () => {

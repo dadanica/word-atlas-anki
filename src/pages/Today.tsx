@@ -4,7 +4,7 @@ import { prefetch, useAtlas, useEntry } from "../atlas/context";
 import { go, openWord } from "../lib/router";
 import { cue } from "../lib/sound";
 import { hashSeed } from "../lib/text";
-import { buildSession, masteredCount, moduleBatch, todayPlan, yesterdayStudyIds } from "../store/session";
+import { activateJourney, activateModule, buildSession, masteredCount, moduleBatch, todayPlan, yesterdayStudyIds } from "../store/session";
 import { isMastered } from "../store/srs";
 import { dayKey, store, useStore } from "../store/store";
 import { Highlight, Pronounce } from "../ui/EntryView";
@@ -63,6 +63,7 @@ export function Today({ paused: _paused = false }: { paused?: boolean }) {
   const today = progress.days[dayKey(now)];
   const streak = streakOf(progress.days);
   const active = progress.session && !progress.session.finished ? progress.session : null;
+  const journeyActive = active && !active.scope ? active : progress.journeySession && !progress.journeySession.finished ? progress.journeySession : null;
   const total = plan.due.length + plan.fresh.length;
   const goal = settings.dailyNew + Math.min(plan.due.length, 60);
   const doneToday = today?.r ?? 0;
@@ -71,16 +72,18 @@ export function Today({ paused: _paused = false }: { paused?: boolean }) {
   const mistakeIds = useMemo(() => progress.mistakes.filter((id) => atlas.byId.has(id)), [atlas, progress.mistakes]);
 
   const start = (opts?: { reviewOnly?: boolean; newOnly?: boolean; extra?: number }) => {
-    if (!active) {
-      const s = buildSession(
+    let next = journeyActive;
+    if (!next) {
+      next = buildSession(
         atlas,
         progress,
         opts?.extra ? { ...settings, dailyNew: (today?.n ?? 0) + opts.extra } : settings,
         { reviewOnly: opts?.reviewOnly, newOnly: opts?.newOnly },
       );
-      if (!s.steps.length) return;
-      store.progress((p) => ({ ...p, session: s }));
+      if (!next.steps.length) return;
     }
+    const session = next;
+    store.progress((p) => activateJourney(p, session));
     if (settings.sfx) void cue("start");
     go({ page: "learn" });
   };
@@ -99,10 +102,13 @@ export function Today({ paused: _paused = false }: { paused?: boolean }) {
       go({ page: "learn" });
       return;
     }
-    const ids = moduleBatch(atlas, progress, scope);
-    if (!ids.length) return;
-    const session = buildSession(atlas, progress, settings, { ids });
-    store.progress((p) => ({ ...p, session: { ...session, scope: label } }));
+    let session = progress.moduleSessions?.[label];
+    if (!session || session.finished) {
+      const ids = moduleBatch(atlas, progress, scope);
+      if (!ids.length) return;
+      session = { ...buildSession(atlas, progress, settings, { ids }), scope: label };
+    }
+    store.progress((p) => activateModule(p, session));
     if (settings.sfx) void cue("start");
     go({ page: "learn" });
   };
@@ -135,9 +141,9 @@ export function Today({ paused: _paused = false }: { paused?: boolean }) {
         </section>
       <DailyPlan target={settings.dailyNew} todayCount={today?.n ?? 0} due={plan.due.length} onTargetChange={(dailyNew) => store.settings({ dailyNew })}>
           <div className="daily-plan-actions">
-            {active || total > 0 ? (
+            {journeyActive || total > 0 ? (
               <button className="btn btn-primary btn-xl" onClick={() => start()}>
-                {active ? "继续旅程" : "开始今天的旅程"} <ArrowRight size={20} />
+                {journeyActive ? "继续旅程" : "开始今天的旅程"} <ArrowRight size={20} />
               </button>
             ) : (
               <button className="btn btn-primary btn-xl" onClick={() => start({ extra: 5 })}>
