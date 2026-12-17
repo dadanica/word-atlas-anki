@@ -221,7 +221,9 @@ export function Today({ paused: _paused = false }: { paused?: boolean }) {
 }
 
 function DailyPlan({ days, target, todayKey, yesterdayWords, due, onTargetChange, children }: { days: Record<string, { n: number }>; target: number; todayKey: string; yesterdayWords: number; due: number; onTargetChange: (n: number) => void; children: React.ReactNode }) {
-  const turn = useRef<{ angle: number; value: number } | null>(null);
+  const turn = useRef<{ lastAngle: number; lastX: number; start: number; degrees: number; current: number; mode: "ring" | "center" } | null>(null);
+  const [dialValue, setDialValue] = useState(target);
+  useEffect(() => { if (!turn.current) setDialValue(target); }, [target]);
   const today = days[todayKey]?.n ?? 0;
   const history = Array.from({ length: 7 }, (_, i) => {
     const date = new Date(`${todayKey}T12:00:00`);
@@ -235,11 +237,25 @@ function DailyPlan({ days, target, todayKey, yesterdayWords, due, onTargetChange
     return Math.atan2(e.clientY - box.top - box.height / 2, e.clientX - box.left - box.width / 2) * 180 / Math.PI;
   };
   const rotate = (e: React.PointerEvent<HTMLDivElement>) => {
+    const state = turn.current;
+    if (!state) return;
+    if (state.mode === "center") {
+      state.degrees += (e.clientX - state.lastX) * 1.5;
+    } else {
+      let delta = angleOf(e) - state.lastAngle;
+      if (delta > 180) delta -= 360;
+      if (delta < -180) delta += 360;
+      state.degrees += delta;
+    }
+    state.lastAngle = angleOf(e);
+    state.lastX = e.clientX;
+    state.current = clamp(state.start + state.degrees / 3);
+    setDialValue(state.current);
+  };
+  const finishTurn = () => {
     if (!turn.current) return;
-    let delta = angleOf(e) - turn.current.angle;
-    if (delta > 180) delta -= 360;
-    if (delta < -180) delta += 360;
-    onTargetChange(clamp(turn.current.value + delta / 3));
+    onTargetChange(turn.current.current);
+    turn.current = null;
   };
   return (
     <section className="panel daily-plan">
@@ -261,15 +277,15 @@ function DailyPlan({ days, target, todayKey, yesterdayWords, due, onTargetChange
         </div>
         <div className="daily-plan-knob-group">
           <span>每日新词目标</span>
-          <div className="daily-plan-knob" role="slider" tabIndex={0} aria-label="每日新词目标，旋转调整" aria-valuemin={1} aria-valuemax={100} aria-valuenow={target}
-            onPointerDown={(e) => { turn.current = { angle: angleOf(e), value: target }; e.currentTarget.setPointerCapture(e.pointerId); }}
-            onPointerMove={rotate} onPointerUp={() => { turn.current = null; }} onPointerCancel={() => { turn.current = null; }}
+          <div className="daily-plan-knob" role="slider" tabIndex={0} aria-label="每日新词目标，旋转调整" aria-valuemin={1} aria-valuemax={100} aria-valuenow={dialValue}
+            onPointerDown={(e) => { const box = e.currentTarget.getBoundingClientRect(); const radius = Math.hypot(e.clientX - box.left - box.width / 2, e.clientY - box.top - box.height / 2); turn.current = { lastAngle: angleOf(e), lastX: e.clientX, start: target, degrees: 0, current: target, mode: radius < box.width * 0.28 ? "center" : "ring" }; e.currentTarget.setPointerCapture(e.pointerId); }}
+            onPointerMove={rotate} onPointerUp={finishTurn} onPointerCancel={() => { setDialValue(target); turn.current = null; }}
             onWheel={(e) => { onTargetChange(clamp(target + (e.deltaY < 0 ? 1 : -1))); }}
             onKeyDown={(e) => { if (["ArrowUp", "ArrowRight", "ArrowDown", "ArrowLeft", "Home", "End"].includes(e.key)) { e.preventDefault(); onTargetChange(e.key === "Home" ? 1 : e.key === "End" ? 100 : clamp(target + (["ArrowUp", "ArrowRight"].includes(e.key) ? 1 : -1))); } }}>
-            <div className="daily-plan-knob-face" style={{ transform: `rotate(${(target - 1) / 99 * 280 - 140}deg)` }}><i /></div>
-            <strong>{target}</strong>
+            <div className="daily-plan-knob-face" style={{ transform: `rotate(${(dialValue - 1) / 99 * 280 - 140}deg)` }}><i /></div>
+            <strong>{dialValue}</strong>
           </div>
-          <small>拖动旋转 · 滚轮或方向键微调</small>
+          <small>拖动旋转或左右拖动中心 · 滚轮和方向键微调</small>
         </div>
       </div>
       {children}
