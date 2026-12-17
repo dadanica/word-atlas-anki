@@ -1,5 +1,5 @@
 import { ArrowRight, Flame, Keyboard, RotateCcw, Sparkles } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { prefetch, useAtlas, useEntry } from "../atlas/context";
 import { go, openWord } from "../lib/router";
 import { cue } from "../lib/sound";
@@ -115,7 +115,15 @@ export function Today({ paused: _paused = false }: { paused?: boolean }) {
 
   const learned = Object.keys(progress.cards).length;
   const mastered = masteredCount(progress);
-  const teaser = (active ? active.newIds : plan.fresh).slice(0, 5).map((id) => atlas.byId.get(id)!).filter(Boolean);
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterdayStart = new Date(yesterday);
+  yesterdayStart.setHours(0, 0, 0, 0);
+  const yesterdayEnd = yesterdayStart.getTime() + 24 * 60 * 60 * 1000;
+  const yesterdayWords = new Set([
+    ...Object.entries(progress.cards).filter(([, c]) => c.seen >= yesterdayStart.getTime() && c.seen < yesterdayEnd).map(([id]) => id),
+    ...(progress.revlog ?? []).filter((r) => r.at >= yesterdayStart.getTime() && r.at < yesterdayEnd).map((r) => r.id),
+  ]).size;
 
   return (
     <div className="page today">
@@ -126,51 +134,8 @@ export function Today({ paused: _paused = false }: { paused?: boolean }) {
         <h1 className="display">{greeting(now.getHours())}，探索者。</h1>
       </header>
 
-      <section className={`journey ${total === 0 && !active ? "is-clear" : ""}`}>
-        <img className="journey-art" src={`${BRAND}/hero.webp`} alt="" fetchPriority="high" />
-        <div className="journey-body">
-          {active ? (
-            <>
-              <p className="eyebrow eyebrow-light">旅程进行中</p>
-              <h2>
-                还剩 <b>{active.steps.length - active.index}</b> 步
-              </h2>
-              <p className="journey-lede">进度已保存，随时接着走。</p>
-            </>
-          ) : total > 0 ? (
-            <>
-              <p className="eyebrow eyebrow-light">今日旅程</p>
-              <h2>
-                {plan.due.length > 0 && (
-                  <>
-                    复习 <b>{plan.due.length}</b>
-                  </>
-                )}
-                {plan.due.length > 0 && plan.fresh.length > 0 && <i> · </i>}
-                {plan.fresh.length > 0 && (
-                  <>
-                    新词 <b>{plan.fresh.length}</b>
-                  </>
-                )}
-              </h2>
-              <p className="journey-lede">约 {plan.minutes} 分钟。先温故，再知新。</p>
-            </>
-          ) : (
-            <>
-              <p className="eyebrow eyebrow-light">今日已完成</p>
-              <h2>今天的星，都亮了。</h2>
-              <p className="journey-lede">记忆需要一点留白。想多走一段，也可以。</p>
-            </>
-          )}
-          {teaser.length > 0 && (
-            <div className="teaser" aria-label="今天将遇见的新词">
-              {teaser.map((w, i) => (
-                <Illustration key={w.id} src={atlas.img(w, "thumb")} word={w.word} topic={w.topic} className={`teaser-${i}`} />
-              ))}
-              <span>今天会遇见它们</span>
-            </div>
-          )}
-          <div className="journey-actions">
+      <DailyPlan days={progress.days} target={settings.dailyNew} todayKey={dayKey(now)} yesterdayWords={yesterdayWords} due={plan.due.length} onTargetChange={(dailyNew) => store.settings({ dailyNew })}>
+          <div className="daily-plan-actions">
             {active || total > 0 ? (
               <button className="btn btn-primary btn-xl" onClick={() => start()}>
                 {active ? "继续旅程" : "开始今天的旅程"} <ArrowRight size={20} />
@@ -201,10 +166,10 @@ export function Today({ paused: _paused = false }: { paused?: boolean }) {
               </button>
             )}
           </div>
-        </div>
-      </section>
+      </DailyPlan>
 
       <div className="today-grid">
+        <LevelPath onOpenPlacement={() => setPlacementOpen(true)} onPractice={(level, name) => startModule({ level }, name)} />
         <WordOfDay />
 
         <section className="panel streak-panel">
@@ -244,8 +209,6 @@ export function Today({ paused: _paused = false }: { paused?: boolean }) {
           </dl>
         </section>
 
-        <LevelPath onOpenPlacement={() => setPlacementOpen(true)} onPractice={(level, name) => startModule({ level }, name)} />
-        <DailyPlan days={progress.days} target={settings.dailyNew} todayKey={dayKey(now)} onTargetChange={(dailyNew) => store.settings({ dailyNew })} />
         <Topics onPractice={(topic, name) => startModule({ topic }, name)} />
       </div>
       {placementOpen && (
@@ -257,9 +220,8 @@ export function Today({ paused: _paused = false }: { paused?: boolean }) {
   );
 }
 
-function DailyPlan({ days, target, todayKey, onTargetChange }: { days: Record<string, { n: number }>; target: number; todayKey: string; onTargetChange: (n: number) => void }) {
-  const [draft, setDraft] = useState(String(target));
-  useEffect(() => setDraft(String(target)), [target]);
+function DailyPlan({ days, target, todayKey, yesterdayWords, due, onTargetChange, children }: { days: Record<string, { n: number }>; target: number; todayKey: string; yesterdayWords: number; due: number; onTargetChange: (n: number) => void; children: React.ReactNode }) {
+  const turn = useRef<{ angle: number; value: number } | null>(null);
   const today = days[todayKey]?.n ?? 0;
   const history = Array.from({ length: 7 }, (_, i) => {
     const date = new Date(`${todayKey}T12:00:00`);
@@ -267,12 +229,17 @@ function DailyPlan({ days, target, todayKey, onTargetChange }: { days: Record<st
     const key = dayKey(date);
     return { key, label: `${date.getMonth() + 1}/${date.getDate()}`, count: days[key]?.n ?? 0 };
   });
-  const save = () => {
-    const n = Number(draft);
-    if (!Number.isFinite(n)) return setDraft(String(target));
-    const clamped = Math.max(1, Math.min(100, Math.round(n)));
-    setDraft(String(clamped));
-    onTargetChange(clamped);
+  const clamp = (n: number) => Math.max(1, Math.min(100, Math.round(n)));
+  const angleOf = (e: React.PointerEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    return Math.atan2(e.clientY - box.top - box.height / 2, e.clientX - box.left - box.width / 2) * 180 / Math.PI;
+  };
+  const rotate = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!turn.current) return;
+    let delta = angleOf(e) - turn.current.angle;
+    if (delta > 180) delta -= 360;
+    if (delta < -180) delta += 360;
+    onTargetChange(clamp(turn.current.value + delta / 3));
   };
   return (
     <section className="panel daily-plan">
@@ -281,22 +248,37 @@ function DailyPlan({ days, target, todayKey, onTargetChange }: { days: Record<st
           <p className="eyebrow">每日单词计划</p>
           <h3>每天认识一点新词</h3>
         </div>
-        <label className="daily-plan-target">每日目标
-          <input type="number" min={1} max={100} inputMode="numeric" aria-label="每日新词目标" value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
-          <span>词</span>
-        </label>
+        <div className="daily-plan-due"><span>今日待复习</span><strong>{due}</strong><small>词</small></div>
       </div>
-      <div className="daily-plan-today">
-        <strong>{today}<small> / {target} 个新词</small></strong>
-        <span>{today >= target ? "今日目标已完成" : `还差 ${target - today} 个词`}</span>
+      <div className="daily-plan-dashboard">
+        <div className="yesterday-dial" style={{ "--dial-fill": `${Math.min(100, yesterdayWords / Math.max(1, target) * 100)}%` } as React.CSSProperties}>
+          <div><span>昨天共学习</span><strong>{yesterdayWords}</strong><small>个不同单词</small></div>
+        </div>
+        <div className="daily-plan-center">
+          <p>今日新词 <strong>{today} <small>/ {target}</small></strong></p>
+          <div className="daily-plan-track" role="progressbar" aria-label="今日新词进度" aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(today, target)}><span style={{ width: `${Math.min(100, today / target * 100)}%` }} /></div>
+          <small>{today >= target ? "今日新词目标已完成" : `还差 ${target - today} 个新词`}</small>
+        </div>
+        <div className="daily-plan-knob-group">
+          <span>每日新词目标</span>
+          <div className="daily-plan-knob" role="slider" tabIndex={0} aria-label="每日新词目标，旋转调整" aria-valuemin={1} aria-valuemax={100} aria-valuenow={target}
+            onPointerDown={(e) => { turn.current = { angle: angleOf(e), value: target }; e.currentTarget.setPointerCapture(e.pointerId); }}
+            onPointerMove={rotate} onPointerUp={() => { turn.current = null; }} onPointerCancel={() => { turn.current = null; }}
+            onWheel={(e) => { onTargetChange(clamp(target + (e.deltaY < 0 ? 1 : -1))); }}
+            onKeyDown={(e) => { if (["ArrowUp", "ArrowRight", "ArrowDown", "ArrowLeft", "Home", "End"].includes(e.key)) { e.preventDefault(); onTargetChange(e.key === "Home" ? 1 : e.key === "End" ? 100 : clamp(target + (["ArrowUp", "ArrowRight"].includes(e.key) ? 1 : -1))); } }}>
+            <div className="daily-plan-knob-face" style={{ transform: `rotate(${(target - 1) / 99 * 280 - 140}deg)` }}><i /></div>
+            <strong>{target}</strong>
+          </div>
+          <small>拖动旋转 · 滚轮或方向键微调</small>
+        </div>
       </div>
-      <div className="daily-plan-track" role="progressbar" aria-label="今日新词进度" aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(today, target)}><span style={{ width: `${Math.min(100, today / target * 100)}%` }} /></div>
+      {children}
       <div className="daily-plan-week" aria-label="最近七天新词记录">
         {history.map((d) => <div key={d.key} className={d.key === todayKey ? "is-today" : ""}>
           <b>{d.count}</b><span className="daily-plan-bar"><i style={{ height: `${Math.min(100, d.count / target * 100)}%` }} /></span><small>{d.label}</small>
         </div>)}
       </div>
-      <p className="daily-plan-note">图表显示每天学过的新词数，按当前目标对照；到期复习另行安排。</p>
+      <p className="daily-plan-note">柱形图记录每天新学的词；昨日表盘统计新学和复习过的不同单词。</p>
     </section>
   );
 }
