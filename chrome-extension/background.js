@@ -39,10 +39,9 @@ function cardHtml(text) {
 
 async function notify(message, success) {
   await chrome.notifications.create({ type: "basic", iconUrl: "icon-128.png", title: success ? "Anki 句子采集" : "加入 Anki 失败", message });
-  await chrome.action.setBadgeBackgroundColor({ color: success ? "#619076" : "#e77c5d" });
-  await chrome.action.setBadgeText({ text: success ? "✓" : "!" });
-  setTimeout(() => chrome.action.setBadgeText({ text: "" }), 5000);
 }
+
+chrome.action.setBadgeText({ text: "" });
 
 async function addSelection(text) {
   if (!text.trim()) throw new Error("请先选中要加入的文字");
