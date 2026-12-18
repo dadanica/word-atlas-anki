@@ -73,4 +73,11 @@ chrome.contextMenus.onClicked.addListener((info) => {
   addSelection(info.selectionText || "").catch((error) => notify(error.message || String(error), false));
 });
 
-chrome.action.onClicked.addListener(() => notify("请在网页中选中文字，然后右键选择“直接加入 Anki 句子卡”", false));
+chrome.action.onClicked.addListener(() => {
+  chrome.notifications.create({
+    type: "basic",
+    iconUrl: "icon-128.png",
+    title: "Anki 句子采集",
+    message: "请在网页中选中文字，然后右键选择“直接加入 Anki 句子卡”",
+  });
+});
