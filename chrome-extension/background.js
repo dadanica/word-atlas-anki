@@ -54,16 +54,16 @@ async function showStatus(tabId, message, success) {
         host.style.cssText = "all:initial;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483647;pointer-events:none";
         const shadow = host.attachShadow({ mode: "closed" });
         const toast = document.createElement("div");
-        toast.style.cssText = `display:flex;align-items:center;gap:12px;max-width:min(480px,80vw);padding:18px 24px;border-radius:16px;background:${ok ? "#173d30" : "#542b2b"};color:white;border:1px solid ${ok ? "#54c59a" : "#ff8d82"};box-shadow:0 18px 50px #0009;font:600 18px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;text-align:left`;
+        toast.style.cssText = `display:flex;align-items:center;gap:7px;max-width:min(320px,80vw);padding:8px 12px;border-radius:10px;background:${ok ? "#173d30" : "#542b2b"};color:white;border:1px solid ${ok ? "#54c59a" : "#ff8d82"};box-shadow:0 8px 24px #0007;font:600 13px/1.35 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;text-align:left`;
         const icon = document.createElement("span");
         icon.textContent = ok ? "✓" : "!";
-        icon.style.cssText = "display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:#ffffff30;font-size:23px";
+        icon.style.cssText = "display:grid;place-items:center;flex:none;width:19px;height:19px;border-radius:50%;background:#ffffff30;font-size:14px";
         const label = document.createElement("span");
         label.textContent = text;
         toast.append(icon, label);
         shadow.append(toast);
         (document.body || document.documentElement).append(host);
-        setTimeout(() => host.remove(), 3500);
+        setTimeout(() => host.remove(), 2500);
       },
     });
   } catch {
