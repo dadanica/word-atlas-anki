@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Anki 句子采集",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "description": "从任意网页选取阅读段落，一键加入本机 Anki 单面卡。",
-  "permissions": ["contextMenus", "notifications"],
+  "permissions": ["contextMenus", "notifications", "activeTab", "scripting"],
   "host_permissions": ["http://127.0.0.1:5188/*"],
   "background": { "service_worker": "background.js" },
   "icons": { "16": "icon-16.png", "32": "icon-32.png", "48": "icon-48.png", "128": "icon-128.png" },

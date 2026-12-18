@@ -41,6 +41,36 @@ async function notify(message, success) {
   await chrome.notifications.create({ type: "basic", iconUrl: "icon-128.png", title: success ? "Anki 句子采集" : "加入 Anki 失败", message });
 }
 
+async function showStatus(tabId, message, success) {
+  if (tabId == null) return notify(message, success);
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      args: [message, success],
+      func: (text, ok) => {
+        document.getElementById("anki-sentence-status")?.remove();
+        const host = document.createElement("div");
+        host.id = "anki-sentence-status";
+        host.style.cssText = "all:initial;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483647;pointer-events:none";
+        const shadow = host.attachShadow({ mode: "closed" });
+        const toast = document.createElement("div");
+        toast.style.cssText = `display:flex;align-items:center;gap:12px;max-width:min(480px,80vw);padding:18px 24px;border-radius:16px;background:${ok ? "#173d30" : "#542b2b"};color:white;border:1px solid ${ok ? "#54c59a" : "#ff8d82"};box-shadow:0 18px 50px #0009;font:600 18px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;text-align:left`;
+        const icon = document.createElement("span");
+        icon.textContent = ok ? "✓" : "!";
+        icon.style.cssText = "display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:#ffffff30;font-size:23px";
+        const label = document.createElement("span");
+        label.textContent = text;
+        toast.append(icon, label);
+        shadow.append(toast);
+        (document.body || document.documentElement).append(host);
+        setTimeout(() => host.remove(), 3500);
+      },
+    });
+  } catch {
+    await notify(message, success);
+  }
+}
+
 chrome.action.setBadgeText({ text: "" });
 
 async function addSelection(text) {
@@ -60,16 +90,21 @@ async function addSelection(text) {
   await anki("createDeck", { deck: DECK });
   try {
     await anki("addNote", { note: { deckName: DECK, modelName: MODEL, fields: { 内容: cardHtml(text) }, tags: ["reading", "sentence"], options: { allowDuplicate: false } } });
-    await notify("已加入「雅思｜阅读采集」", true);
+    return "已成功添加到「雅思｜阅读采集」";
   } catch (error) {
-    if (/duplicate|重复/i.test(error.message || "")) await notify("这段内容已经在 Anki 中", true);
+    if (/duplicate|重复/i.test(error.message || "")) return "这段内容已经在 Anki 中";
     else throw error;
   }
 }
 
-chrome.contextMenus.onClicked.addListener((info) => {
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== "sentence-card") return;
-  addSelection(info.selectionText || "").catch((error) => notify(error.message || String(error), false));
+  try {
+    const message = await addSelection(info.selectionText || "");
+    await showStatus(tab?.id, message, true);
+  } catch (error) {
+    await showStatus(tab?.id, `添加失败：${error.message || String(error)}`, false);
+  }
 });
 
 chrome.action.onClicked.addListener(() => {
