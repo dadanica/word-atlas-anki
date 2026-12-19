@@ -1,6 +1,6 @@
 const DECK = "雅思｜阅读采集";
 const MODEL = "阅读摘录（单面）";
-const CARD_CSS = `.card { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; font-size: 18px; line-height: 1.65; text-align: left; padding: 28px; color: #ece8df; background: #141b2b; } .reading-card { max-width: 860px; margin: 0 auto; } .reading-label { color: #e78a69; font-size: 12px; font-weight: 700; letter-spacing: .14em; margin: 0 0 8px; } .reading-en { font-size: 23px; line-height: 1.5; font-weight: 600; margin: 0 0 22px; } .reading-zh { color: #d1d4dd; border-left: 3px solid #e78a69; padding-left: 15px; margin: 0 0 26px; } .reading-phrases { width: 100%; border-collapse: collapse; border: 1px solid #374155; border-radius: 10px; overflow: hidden; font-size: 16px; } .reading-phrases th { padding: 10px 14px; background: #233048; color: #c9d1dc; font-size: 13px; text-align: left; } .reading-phrases td { width: 50%; padding: 10px 14px; border-top: 1px solid #374155; vertical-align: top; } .reading-phrases td:first-child { color: #f4e7d3; font-weight: 600; } .reading-phrases td:last-child { color: #c2cad6; }`;
+const CARD_CSS = `.card { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; font-size: 18px; line-height: 1.65; text-align: left; padding: 28px; color: #ece8df; background: #141b2b; } .reading-card { max-width: 860px; margin: 0 auto; } .reading-label { color: #e78a69; font-size: 12px; font-weight: 700; letter-spacing: .14em; margin: 0 0 8px; } .reading-section-title { color: #e78a69; font-size: 14px; font-weight: 700; margin: 26px 0 10px; } .reading-en { font-size: 23px; line-height: 1.5; font-weight: 600; margin: 0 0 16px; } .reading-zh { color: #d1d4dd; border-left: 3px solid #e78a69; padding-left: 15px; margin: 0 0 22px; } .reading-intro { color: #d1d4dd; margin: 0 0 12px; } .reading-phrases { width: 100%; border-collapse: collapse; border: 1px solid #374155; border-radius: 10px; overflow: hidden; font-size: 16px; } .reading-phrases th { padding: 10px 14px; background: #233048; color: #c9d1dc; font-size: 13px; text-align: left; } .reading-phrases td { width: 50%; padding: 10px 14px; border-top: 1px solid #374155; vertical-align: top; } .reading-phrases td:first-child { color: #f4e7d3; font-weight: 600; } .reading-phrases td:last-child { color: #c2cad6; }`;
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({ id: "sentence-card", title: "直接加入 Anki 句子卡", contexts: ["selection"] });
@@ -22,19 +22,66 @@ const escapeHtml = (value) => value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", 
 
 function cardHtml(text) {
   const clean = text.replace(/\r/g, "").replace(/\*\*/g, "").trim();
-  let parts = clean.split(/\n+|\s{2,}/).map((s) => s.trim().replace(/^[-•]\s*/, "")).filter(Boolean);
-  if (parts.length < 2) {
-    const match = clean.match(/^(.+?[.!?])\s+([\u3400-\u9fff].+?[。！？])\s*(.*)$/s);
-    if (match) parts = [match[1], match[2], ...match[3].split(/\s{2,}/).filter(Boolean)];
+  const headings = /^(题干及翻译|原文及翻译)$/;
+  const blocks = clean.split(/\n+|\s{2,}/).flatMap((part) => {
+    const value = part.trim().replace(/^[-•]\s*/, "");
+    const match = value.match(/^(.*?)(题干及翻译|原文及翻译)$/);
+    return match && match[1].trim() ? [match[1].trim(), match[2]] : [value];
+  }).filter(Boolean);
+  const items = [];
+  for (const block of blocks) {
+    if (headings.test(block)) {
+      items.push({ type: "heading", text: block });
+      continue;
+    }
+    // A colon in a long English sentence is punctuation, not a vocabulary pair.
+    const phrasePieces = block.split(/(?<=[\u3400-\u9fff。！？])\s+(?=[A-Za-z][^：:\n]{0,50}[：:])/u);
+    if (phrasePieces.length > 1) {
+      for (const piece of phrasePieces) items.push(...parseReadingBlock(piece));
+    } else {
+      items.push(...parseReadingBlock(block));
+    }
   }
-  const english = parts[0]?.replace(/^\d+\.\s*/, "") || "";
-  const translation = /^[\u3400-\u9fff]/.test(parts[1] || "") ? parts[1] : "";
-  const phrases = parts.slice(translation ? 2 : 1);
-  const rows = phrases.map((part) => {
-    const i = part.search(/[：:]/);
-    return i > 0 ? `<tr><td>${escapeHtml(part.slice(0, i).trim())}</td><td>${escapeHtml(part.slice(i + 1).trim())}</td></tr>` : `<tr><td>${escapeHtml(part)}</td><td></td></tr>`;
-  }).join("");
-  return `<div class="reading-card"><p class="reading-label">READING NOTE</p><p class="reading-en">${escapeHtml(english)}</p>${translation ? `<p class="reading-zh">${escapeHtml(translation)}</p>` : ""}${rows ? `<table class="reading-phrases"><thead><tr><th>词组 / 表达</th><th>中文释义</th></tr></thead><tbody>${rows}</tbody></table>` : ""}</div>`;
+  let body = "";
+  let rows = [];
+  const flushRows = () => {
+    if (!rows.length) return;
+    body += `<table class="reading-phrases"><thead><tr><th>词组 / 表达</th><th>中文释义</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
+    rows = [];
+  };
+  for (const item of items) {
+    if (item.type === "phrase") {
+      rows.push(`<tr><td>${escapeHtml(item.term)}</td><td>${escapeHtml(item.meaning)}</td></tr>`);
+      continue;
+    }
+    flushRows();
+    if (item.type === "heading") body += `<h3 class="reading-section-title">${escapeHtml(item.text)}</h3>`;
+    else body += `<p class="${item.type === "english" ? "reading-en" : "reading-zh"}">${escapeHtml(item.text)}</p>`;
+  }
+  flushRows();
+  return `<div class="reading-card"><p class="reading-label">READING NOTE</p>${body}</div>`;
+}
+
+function parseReadingBlock(block) {
+  const value = block.trim().replace(/^\d+\.\s*/, "");
+  const colon = value.search(/[：:]/);
+  if (colon > 0 && colon < 65 && !/[.!?。！？]/.test(value.slice(0, colon))) {
+    const term = value.slice(0, colon).trim();
+    const meaning = value.slice(colon + 1).trim();
+    if (/^[A-Za-z][A-Za-z\s'’().-]*$/.test(term) && /[\u3400-\u9fff]/.test(meaning) && meaning.length < 120) {
+      return [{ type: "phrase", term, meaning }];
+    }
+  }
+  const chinese = value.search(/[\u3400-\u9fff]/);
+  if (chinese > 0 && /^[A-Za-z“"'‘]/.test(value)) {
+    const english = value.slice(0, chinese).trim();
+    const translation = value.slice(chinese).trim();
+    if (/^[A-Za-z]/.test(english) && !/[.!?]/.test(english) && english.length < 85 && translation.length < 100) {
+      return [{ type: "phrase", term: english, meaning: translation }];
+    }
+    if (/^[A-Za-z]/.test(english)) return [{ type: "english", text: english }, { type: "chinese", text: translation }];
+  }
+  return [{ type: chinese === 0 || /^[“"'‘]/.test(value) && chinese > 0 ? "chinese" : "english", text: value }];
 }
 
 async function notify(message, success) {
