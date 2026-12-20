@@ -64,6 +64,8 @@ function cardHtml(text) {
 
 function parseReadingBlock(block) {
   const value = block.trim().replace(/^\d+\.\s*/, "");
+  // Grammar notes are prose, even when a copied line contains English words.
+  if (/^(主语|谓语|宾语|定语|状语|现在分词|过去分词|从句)/.test(value)) return [{ type: "chinese", text: value }];
   const colon = value.search(/[：:]/);
   if (colon > 0 && colon < 65 && !/[.!?。！？]/.test(value.slice(0, colon))) {
     const term = value.slice(0, colon).trim();
