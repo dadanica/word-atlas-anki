@@ -87,7 +87,7 @@ function parseReadingBlock(block) {
 }
 
 async function notify(message, success) {
-  await chrome.notifications.create({ type: "basic", iconUrl: "icon-128.png", title: success ? "Anki 句子采集" : "加入 Anki 失败", message });
+  await chrome.notifications.create({ type: "basic", iconUrl: "icon-128.png", title: success ? "Anki 句子采集" : "Anki 采集未新增", message });
 }
 
 async function showStatus(tabId, message, success) {
@@ -134,33 +134,42 @@ async function addSelection(text) {
       cardTemplates: [{ Name: "阅读摘录", Front: "{{内容}}", Back: "{{内容}}" }],
     });
   }
-  await anki("updateModelStyling", { model: { name: MODEL, css: CARD_CSS } });
-  await anki("updateModelTemplates", { model: { name: MODEL, templates: { 阅读摘录: { Front: "{{内容}}", Back: "{{内容}}" } } } });
   await anki("createDeck", { deck: DECK });
   try {
-    await anki("addNote", { note: { deckName: DECK, modelName: MODEL, fields: { 内容: cardHtml(text) }, tags: ["reading", "sentence"], options: { allowDuplicate: false } } });
-    return "已成功添加到「雅思｜阅读采集」";
+    const noteId = await anki("addNote", { note: { deckName: DECK, modelName: MODEL, fields: { 内容: cardHtml(text) }, tags: ["reading", "sentence"], options: { allowDuplicate: false } } });
+    if (!noteId) throw new Error("Anki 没有返回卡片编号，请检查牌组");
+    return { message: `已添加到「雅思｜阅读采集」 · #${noteId}`, success: true, noteId };
   } catch (error) {
-    if (/duplicate|重复/i.test(error.message || "")) return "这段内容已经在 Anki 中";
+    if (/duplicate|重复/i.test(error.message || "")) return { message: "这段内容已经在 Anki 中，本次没有新增", success: false };
     else throw error;
   }
 }
 
+async function recordResult(result) {
+  const entry = { ...result, time: new Date().toISOString() };
+  await chrome.storage.local.set({ lastCapture: entry });
+  await chrome.action.setBadgeText({ text: result.success ? "✓" : "!" });
+  await chrome.action.setBadgeBackgroundColor({ color: result.success ? "#2c916d" : "#c45542" });
+}
+
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== "sentence-card") return;
+  let result;
   try {
-    const message = await addSelection(info.selectionText || "");
-    await showStatus(tab?.id, message, true);
+    result = await addSelection(info.selectionText || "");
   } catch (error) {
-    await showStatus(tab?.id, `添加失败：${error.message || String(error)}`, false);
+    result = { message: `添加失败：${error.message || String(error)}`, success: false };
   }
+  try { await recordResult(result); } catch (error) { console.error("无法保存采集状态", error); }
+  await showStatus(tab?.id, result.message, result.success);
 });
 
-chrome.action.onClicked.addListener(() => {
+chrome.action.onClicked.addListener(async () => {
+  const { lastCapture } = await chrome.storage.local.get("lastCapture");
   chrome.notifications.create({
     type: "basic",
     iconUrl: "icon-128.png",
     title: "Anki 句子采集",
-    message: "请在网页中选中文字，然后右键选择“直接加入 Anki 句子卡”",
+    message: lastCapture ? `最近一次：${lastCapture.message}` : "请在网页中选中文字，然后右键选择“直接加入 Anki 句子卡”",
   });
 });
