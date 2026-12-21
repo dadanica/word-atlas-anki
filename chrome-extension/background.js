@@ -42,6 +42,17 @@ function cardHtml(text) {
       items.push(...parseReadingBlock(block));
     }
   }
+  // A copied translation can wrap onto another line. Keep consecutive Chinese
+  // lines together instead of allowing a continuation to become a table row.
+  const mergedItems = [];
+  for (const item of items) {
+    const previous = mergedItems[mergedItems.length - 1];
+    if (item.type === "chinese" && previous?.type === "chinese") {
+      previous.text += ` ${item.text}`;
+    } else {
+      mergedItems.push({ ...item });
+    }
+  }
   let body = "";
   let rows = [];
   const flushRows = () => {
@@ -49,14 +60,14 @@ function cardHtml(text) {
     body += `<table class="reading-phrases"><thead><tr><th>词组 / 表达</th><th>中文释义</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
     rows = [];
   };
-  for (const item of items) {
+  for (const item of mergedItems) {
     if (item.type === "phrase") {
       rows.push(`<tr><td>${escapeHtml(item.term)}</td><td>${escapeHtml(item.meaning)}</td></tr>`);
       continue;
     }
     flushRows();
     if (item.type === "heading") body += `<h3 class="reading-section-title">${escapeHtml(item.text)}</h3>`;
-    else body += `<p class="${item.type === "english" ? "reading-en" : "reading-zh"}">${escapeHtml(item.text)}</p>`;
+    else body += `<p class="${item.type === "english" ? "reading-en" : "reading-zh"}">${escapeHtml(item.type === "chinese" ? item.text.replace(/^翻译[：:]\s*/, "") : item.text)}</p>`;
   }
   flushRows();
   return `<div class="reading-card"><p class="reading-label">READING NOTE</p>${body}</div>`;
